@@ -7,4 +7,4 @@ manufacturer_name: Primaluce Lab
 executable: indi_esattoarco_focus
 Platforms: Linux, MacOS
 Author: Piotr Zyziuk, Jasem Mutlaq
-version: 1.1
+version: 1.4
