@@ -11,4 +11,4 @@ website: https://github.com/teoteo/Wheelly
 executable: indi_wheelly_wheel
 platforms: Linux
 author: Matteo Beretta
-version: 0.1
+version: 0.2
