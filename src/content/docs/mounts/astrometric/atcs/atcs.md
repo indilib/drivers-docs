@@ -7,6 +7,8 @@ thumbnail: ./atcs.webp
 
 This driver controls a telescope that runs the Astrometric Telescope Control System (ATCS). It talks to a PrimeTCS-Ui controller, or the older SkyWalker, over USB serial or Ethernet. KStars/Ekos and StellarMate can then point the telescope, and change its settings, without Maestro or a Windows computer. Select **Astrometric ATCS** in the telescope section of your Ekos equipment profile.
 
+In the INDI catalogue the manufacturer is **Astrometric**, the same name as DomePro2.
+
 The driver covers the telescope only. The dome, focuser, rotator, and filter wheel that the same controller family can run are not part of it.
 
 ## Features
@@ -15,7 +17,7 @@ The driver covers the telescope only. The dome, focuser, rotator, and filter whe
 - A **KILL ALL MOTION** button that stops everything, including tracking.
 - Manual north/south/east/west motion with five slew rates.
 - Tracking on and off, with sidereal, solar, lunar, and custom rates.
-- Park, Unpark, and storing the current position as the park position. The park position is kept in the controller.
+- Park and Unpark. Marking the current position is **Current** on **Park Options** (Site Management), not a third switch on **Parking**. The park position is kept in the controller.
 - Find Home, and alignment from home, from the last position, from a named starting position, or at a given altitude and azimuth.
 - Sync as a calibration or as an align-from-target, chosen from the controller's alignment state.
 - PEC on and off when a PEC model has already been trained.
@@ -71,18 +73,21 @@ indiserver -v indi_atcs_telescope
 The controller speaks ATCP on TCP port 399. Its network settings are written over USB, so the first setup needs a USB connection:
 
 1. Connect over USB.
-2. On the Connection tab, set **IPv4 Address**, **Subnet**, **Gateway**, and **ATCP Passcode**, pressing **Set** on each. These rows can only be written while USB is the live connection. Each accepted value is also saved in the driver's configuration.
+2. On the Connection tab, set **IPv4 Address**, **Subnet**, **Gateway**, and **ATCP Passcode**, pressing **Set** on each. These rows can only be written while USB is the live connection. Each accepted value is also saved in the driver's configuration. The passcode is stored in plain text.
 3. Power-cycle the controller. It does not answer on the new address until it restarts.
 4. Set **Connection Mode** to **Network**, with **Connection Type** **TCP**. The driver copies **IPv4 Address** into **Server** and leaves the port at 399, so the address is entered only once.
 5. Press **Connect** on Main Control.
 
 The driver refuses a TCP connection when the passcode is empty or is the factory value `0xFFFF0000`. Changing **Connection Mode** closes whichever port is still open. While Ethernet is idle, the driver keeps the link alive and reconnects if the socket drops.
 
+> [!WARNING]
+> **ATCP Passcode** is stored in plain text in the INDI configuration, usually `~/.indi/Astrometric ATCS_config.xml`, and in the read-write property. The element label is **Passcode (plain text)**. Anyone who can read the config file or the property can read the passcode. The controller has no separate secret store for it. Treat the config file as sensitive.
+
 | Row | What it does |
 | --- | --- |
 | Driver Info | The driver name, executable, version, and interface. |
 | Connection Mode | **Serial** (USB) or **Network** (Ethernet). |
-| ATCP Passcode | The passcode the controller expects on Ethernet, in hexadecimal, for example `0xFFFF0001`. |
+| ATCP Passcode | The passcode the controller expects on Ethernet, in hexadecimal, for example `0xFFFF0001`. The element is labelled **Passcode (plain text)** because the value is saved in plain text. |
 | IPv4 Address, Subnet, Gateway | The controller's network settings. Written over USB only. |
 | Server | The address and port used for a Network connection. |
 | Connection Type, LAN Search | INDI's network options. Use **TCP**. |
@@ -116,7 +121,7 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 | Tracking | Turns tracking on or off. |
 | Track Rates | The custom rate in arcseconds per second. The offset from sidereal is limited to ±1,000,000 arcseconds per hour. |
 | Find home | Slews to the home index without aligning. Allowed while parked, and unparks when the seek finishes. |
-| Parking | **Park** slews to the park position stored in the controller. **UnPark** aligns from the last position if the alignment is not complete, then starts sidereal tracking. **SET PARK** stores the current position as the park position, and needs a complete alignment. |
+| Parking | **Park** slews to the park position stored in the controller. **UnPark** aligns from the last position if the alignment is not complete, then starts sidereal tracking. There is no **SET PARK** switch on this row. |
 | KILL ALL MOTION | Stops all motion, tracking included. The track rate becomes Drift. |
 | Move Mode | What the controller is doing, for example Track/Drift or a GoTo. |
 | Scope Orientation | Primary or Secondary side, as the controller reports it. |
@@ -138,7 +143,7 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 > [!NOTE]
 > The Ekos Mount tab does not show the Find home button for this driver. Use Main Control in the INDI Control Panel.
 
-KStars draws every INDI button the same way, so a driver cannot colour one. To give **KILL ALL MOTION** a red background and white text, start KStars with the style sheet from the driver source: `kstars -stylesheet /path/to/scripts/kstars-atcs.qss`.
+KStars draws every INDI button the same way, so a driver cannot colour one. **KILL ALL MOTION** is `ATCS_ESTOP` and its state is Alert.
 
 ### Motion Control
 
@@ -146,7 +151,7 @@ KStars draws every INDI button the same way, so a driver cannot colour one. To g
 
 | Row | What it does |
 | --- | --- |
-| View Motion | The handpaddle view settings: view mode, mirror, invert, and slew. Read-only. It is shown before you connect, empty until you do. |
+| View Motion | The handpaddle view settings: view mode, mirror, invert, and slew. Read-only. The row is defined only while the driver is connected. |
 | Motion N/S, Motion W/E | Moves the telescope while the button is held. |
 | Reverse | Reverses the north/south or west/east buttons. |
 | Slew Rate | Five rates. Rates 1 to 4 are the controller's four view velocities, and rate 5 is its maximum velocity. |
@@ -185,12 +190,12 @@ Time and location are read from the controller by default, so a client cannot ov
 | --- | --- |
 | UTC | The time the client sends. It is only written to the controller when **Time Policy** is **Push to controller**. |
 | Scope Location | The site latitude, longitude, and elevation. While **Location Policy** is **Read controller**, a latitude or longitude sent by a client is ignored. |
-| Park Options | INDI's park buttons. Use **SET PARK** on Main Control to store the park position in the controller. |
+| Park Options | **Current** (`PARK_CURRENT` on `TELESCOPE_PARK_OPTION`) stores the current position as the park position. It sends the controller's mark-park command and needs a completed alignment. The mount must be idle or tracking. **Default** does not apply a built-in park position: this controller keeps the park position itself. |
 | Controller Site | The controller's site as it reports it, with a signed longitude. Read-only. |
 | Controller Time | The controller's clock and date format. Read-only. |
 | GPS Time, GPS Position | Whether the controller takes its time and its position from its GPS receiver. Shown only on controllers with GPS. |
 | GPS | The GPS status, time and position sources, GPS latitude and longitude, and elevation. Read-only. |
-| Park Axial | The park position as axis angles. Storing the current position with **SET PARK** is the recommended way to set it. |
+| Park Axial | The park position as axis angles. Marking the current position with **Current** on **Park Options** is the recommended way to set it. |
 | Site | Selects one of the controller's seven stored sites. |
 | Site Name, Site Place | The selected site's name, latitude, east longitude, and time zone. |
 | UT1-UTC | The UT1 correction in seconds. |
