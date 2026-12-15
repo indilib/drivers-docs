@@ -53,7 +53,7 @@ INDI does not install a udev rule for this controller. The USB id `0403:6015` is
 
 ## Connectivity
 
-![Connection tab](./images/connection.png)
+![Connection tab](./images/connection.webp)
 
 ### USB
 
@@ -98,7 +98,7 @@ The driver's tabs, in the order KStars shows them, are Main Control, Connection,
 
 ### Main Control
 
-![Main Control tab](./images/main_control.png)
+![Main Control tab](./images/main_control.webp)
 
 Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or **Sync** in **On Set**, as with any INDI mount. **Track** finishes the GoTo with tracking on. **Slew** leaves the mount without tracking.
 
@@ -139,7 +139,7 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 
 ### Motion Control
 
-![Motion Control tab](./images/motion.png)
+![Motion Control tab](./images/motion.webp)
 
 | Row | What it does |
 | --- | --- |
@@ -161,7 +161,7 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 
 ### Options
 
-![Options tab](./images/options.png)
+![Options tab](./images/options.webp)
 
 | Row | What it does |
 | --- | --- |
@@ -177,7 +177,7 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 
 ### Site Management
 
-![Site Management tab](./images/site.png)
+![Site Management tab](./images/site.webp)
 
 Time and location are read from the controller by default, so a client cannot overwrite the observatory's configuration. Change this with **Time Policy** and **Location Policy** on the Options tab.
 
@@ -199,7 +199,7 @@ INDI stores longitude as 0 to 360 degrees east, so 119° W shows as 241° in **S
 
 ### ATCS
 
-![ATCS tab](./images/atcs.png)
+![ATCS tab](./images/atcs.webp)
 
 | Row | What it does |
 | --- | --- |
@@ -224,7 +224,7 @@ INDI stores longitude as 0 to 360 degrees east, so 119° W shows as 241° in **S
 
 ### ATCS Limits
 
-![ATCS Limits tab](./images/atcs_limits.png)
+![ATCS Limits tab](./images/atcs_limits.webp)
 
 | Row | What it does |
 | --- | --- |
@@ -239,7 +239,7 @@ INDI stores longitude as 0 to 360 degrees east, so 119° W shows as 241° in **S
 
 ### ATCS Status
 
-![ATCS Status tab](./images/atcs_status.png)
+![ATCS Status tab](./images/atcs_status.webp)
 
 All rows on this tab are read-only.
 
@@ -255,9 +255,9 @@ All rows on this tab are read-only.
 
 ### Pointing
 
-![Pointing tab](./images/pointing_1.png)
+![Pointing tab](./images/pointing_1.webp)
 
-![Pointing tab, scrolled](./images/pointing_2.png)
+![Pointing tab, scrolled](./images/pointing_2.webp)
 
 | Row | What it does |
 | --- | --- |
@@ -270,9 +270,9 @@ Writes on this tab are refused while the mount is moving.
 
 ### ATCS Setup
 
-![ATCS Setup tab](./images/atcs_setup_1.png)
+![ATCS Setup tab](./images/atcs_setup_1.webp)
 
-![ATCS Setup tab, scrolled](./images/atcs_setup_2.png)
+![ATCS Setup tab, scrolled](./images/atcs_setup_2.webp)
 
 These are commissioning settings. The rows appear in this order:
 
