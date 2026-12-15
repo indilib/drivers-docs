@@ -51,6 +51,18 @@ ambient temperature from:
 The selected temperature is shown as *Ambient Temp. Sensor* and is used for the sky temperature correction and the
 rain sensor heater. Save the configuration to keep the choice.
 
+## Switch (relay)
+
+**Switch** (`deviceSwitch`, tab *Switch Control*) shows the unit's relay as the unit reports it, as in Lunatico's
+RS-232 protocol: **Open** when the unit answers `F!` with `X` (switch open), **Close** when it answers `Y` (switch
+closed). **Open** sends `G!` and **Close** sends `H!`.
+
+Before driver 1.11 the shown position was the wrong way round
+([indi-3rdparty#1433](https://github.com/indilib/indi-3rdparty/issues/1433)): after each update the panel showed
+**Close** while the relay was open and **Open** while it was closed. The commands were right in every version. If a
+script or client compensated for the inverted display, drop that from 1.11 on; `DRIVER_INFO.DRIVER_VERSION` tells
+the two apart.
+
 ## Operation
 
 Just connect the driver and watch the sensor information.
