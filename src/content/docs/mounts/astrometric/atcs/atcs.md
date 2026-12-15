@@ -7,6 +7,8 @@ thumbnail: ./atcs.webp
 
 This driver controls a telescope that runs the Astrometric Telescope Control System (ATCS). It talks to a PrimeTCS-Ui controller, or the older SkyWalker, over USB serial or Ethernet. KStars/Ekos and StellarMate can then point the telescope, and change its settings, without Maestro or a Windows computer. Select **Astrometric ATCS** in the telescope section of your Ekos equipment profile.
 
+This page describes driver version **1.15**.
+
 In the INDI catalogue the manufacturer is **Astrometric**, the same name as DomePro2.
 
 The driver covers the telescope only. The dome, focuser, rotator, and filter wheel that the same controller family can run are not part of it.
@@ -17,28 +19,29 @@ The driver covers the telescope only. The dome, focuser, rotator, and filter whe
 - A **KILL ALL MOTION** button that stops everything, including tracking.
 - Manual north/south/east/west motion with five slew rates.
 - Tracking on and off, with sidereal, solar, lunar, and custom rates.
-- Park and Unpark. Marking the current position is **Current** on **Park Options** (Site Management), not a third switch on **Parking**. The park position is kept in the controller.
+- Park and Unpark. Marking the current position is **Current** on **Park Options** (Site Management). The park position is kept in the controller.
 - Find Home, and alignment from home, from the last position, from a named starting position, or at a given altitude and azimuth.
 - Sync as a calibration or as an align-from-target, chosen from the controller's alignment state.
-- PEC on and off when a PEC model has already been trained.
+- PEC on and off when **PEC Training** reads **Trained**.
+- A drift trim that stages a corrected steps/rev count from a measured drift, then writes it from **Motors**.
 - Soft limits, GoTo horizon, and meridian avoidance, readable and writable.
 - Live status: alignment state, move mode, scope orientation, faults, limit lights, time to limit, velocities, GoTo progress, axis positions, autoguider inputs, supply voltage, and communication counters.
-- Controller sites 1 to 7, GPS time and position switches, and UT1-UTC.
+- Controller sites 1 to 7, the controller's own GPS, and UT1-UTC.
 - The pointing model and refraction settings.
 - Controller setup: motors, encoders, backlash, gearing, hard limits, and polarities, behind an arming switch.
 - The controller's Ethernet address, subnet, gateway, and ATCP passcode.
-- Saving and loading Maestro settings files, either every telescope setting or the pointing parameters only.
+- Saving and loading settings files, either every telescope setting or the pointing parameters only.
 
 Not supported:
 
 - **Pulse guiding.** The controller has no timed-pulse command. Guide through the ST-4 cable into the controller's **AG** port.
 - **Pier side and meridian flips.** The mount is reported as a fork. Turn meridian flips off in Ekos.
-- **PEC training.** Train the model in Maestro.
+- **PEC training.** The driver can turn playback on and off. It cannot record a new PEC model.
 - **Factory reset, the bootloader, and hard-limit override.** The driver never sends these.
 
 ## Requirements and installation
 
-- INDI **2.0.9 or newer**. The driver is part of INDI Core and is built and tested against INDI 2.2.5.
+- INDI **2.0.9 or newer**. The driver is part of INDI Core.
 - A PrimeTCS-Ui or SkyWalker controller on a USB port, or a PrimeTCS-Ui on the network.
 
 Install INDI. The executable is `indi_atcs_telescope`, and **Astrometric ATCS** is in the Telescopes group. There is no separate driver package and no extra library.
@@ -48,18 +51,9 @@ Install INDI. The executable is `indi_atcs_telescope`, and **Astrometric ATCS** 
 
 INDI does not install a udev rule for this controller. The USB id `0403:6015` is the FTDI FT-X id, and other devices use it too. The port is the usual `/dev/ttyUSB*` name. The account that runs INDI needs serial access, normally membership of the `dialout` group. A sample rule that also adds `/dev/atcs` is `99-atcs.rules` next to the driver sources. Install that rule only when no other FT-X device is on the machine.
 
-To run an INDI server by hand:
-
-```bash
-indiserver -v indi_atcs_telescope
-```
-
 ## Connectivity
 
-![Connection tab](./images/connection.webp)
-
-> [!IMPORTANT]
-> Close Maestro before connecting. The controller accepts one program on its USB link at a time.
+![Connection tab](./images/connection.png)
 
 ### USB
 
@@ -100,16 +94,16 @@ On disconnect the driver stops manual motion and puts back the coordinate format
 
 ## Operation
 
-The driver's tabs, in order, are Main Control, Motion Control, Connection, Options, Site Management, ATCS, ATCS Limits, ATCS Status, Pointing, and ATCS Setup. Most rows appear when you connect.
+The driver's tabs, in the order KStars shows them, are Main Control, Connection, Options, Motion Control, Site Management, ATCS, ATCS Limits, ATCS Status, Pointing, and ATCS Setup. Most rows appear when you connect.
 
 ### Main Control
 
-![Main Control tab](./images/main-control.webp)
+![Main Control tab](./images/main_control.png)
 
 Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or **Sync** in **On Set**, as with any INDI mount. **Track** finishes the GoTo with tracking on. **Slew** leaves the mount without tracking.
 
 > [!IMPORTANT]
-> A controller that is not aligned refuses GoTo, limits manual motion to slew rates 1 and 2, and shows the coordinates in Alert instead of a false 0/0. Align first, using one of the **Align** buttons or a Sync on a known star. The **Alignment** row shows the current state.
+> A controller that is not aligned refuses GoTo and limits manual motion to slew rates 1 and 2. **Eq. Coordinates** is then in Alert, even when the numbers are the last position the driver read. Align first, using one of the **Align** buttons or a Sync on a known star. The **Alignment** row shows the current state. Changing steps/rev clears that alignment. See [Drift trim](#drift-trim).
 
 | Row | What it does |
 | --- | --- |
@@ -119,19 +113,19 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 | Abort Motion | Stops a GoTo, park, home seek, and manual motion. Tracking keeps running. If the mount is still moving after two seconds, the driver stops all motion. |
 | Track Mode | Sidereal, Solar, Lunar, or Custom. |
 | Tracking | Turns tracking on or off. |
-| Track Rates | The custom rate in arcseconds per second. The offset from sidereal is limited to ±1,000,000 arcseconds per hour. |
-| Find home | Slews to the home index without aligning. Allowed while parked, and unparks when the seek finishes. |
-| Parking | **Park** slews to the park position stored in the controller. **UnPark** aligns from the last position if the alignment is not complete, then starts sidereal tracking. There is no **SET PARK** switch on this row. |
+| Track Rates | The custom rate. The elements are **RA (arcsecs/s)** and **DE (arcsecs/s)**. The offset from sidereal is limited to ±1,000,000 arcseconds per hour. |
+| Find home | Slews to the home index without aligning. The button is **Find home**. Allowed while parked, and unparks when the seek finishes. |
+| Parking | **Park(ed)** slews to the park position stored in the controller. **UnPark(ed)** aligns from the last position if the alignment is not complete, then starts sidereal tracking. |
 | KILL ALL MOTION | Stops all motion, tracking included. The track rate becomes Drift. |
 | Move Mode | What the controller is doing, for example Track/Drift or a GoTo. |
 | Scope Orientation | Primary or Secondary side, as the controller reports it. |
-| Alignment | NotAligned with a yellow light, or Preliminary or Complete with a green light. Read again after every align and sync. |
+| Alignment | NotAligned with a yellow light, or Preliminary or Complete with a green light. |
 | Fault | The controller's top active fault, or None. |
 | GoTo Progress | How far the current GoTo has gone, in percent. |
-| Horizontal Coords | The telescope's altitude and azimuth. |
+| Horizontal Coords | **Alt (dd:mm:ss)** and **Az (dd:mm:ss)**. |
 | Align | The four alignment buttons in the next table. |
-| Starting Position | The position **Align from starting position** uses: None, DueEast, DueWest, AtPoleMeridian, AtZenith, DueNorth, or DueSouth. |
-| Align Alt/Az, Align at Alt/Az | Enter an altitude and azimuth, press **Set**, then press **Align at this Alt/Az**. This gives a complete alignment, which can be less precise than a star. |
+| Starting Position | The position **Align from starting position** uses. The choices are None, Due east, Due west, At the pole on the meridian, At zenith, Due north, and Due south. |
+| Align Alt/Az, Align at Alt/Az | **Alt (dd:mm:ss)** and **Az (ddd:mm:ss)**. Press **Set**, then press **Align at this Alt/Az**. This gives a complete alignment, which can be less precise than a star. |
 
 | Align button | What it does |
 | --- | --- |
@@ -143,100 +137,101 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 > [!NOTE]
 > The Ekos Mount tab does not show the Find home button for this driver. Use Main Control in the INDI Control Panel.
 
-KStars draws every INDI button the same way, so a driver cannot colour one. **KILL ALL MOTION** is `ATCS_ESTOP` and its state is Alert.
-
 ### Motion Control
 
-![Motion Control tab](./images/motion-control.webp)
+![Motion Control tab](./images/motion.png)
 
 | Row | What it does |
 | --- | --- |
-| View Motion | The handpaddle view settings: view mode, mirror, invert, and slew. Read-only. The row is defined only while the driver is connected. |
-| Motion N/S, Motion W/E | Moves the telescope while the button is held. |
-| Reverse | Reverses the north/south or west/east buttons. |
-| Slew Rate | Five rates. Rates 1 to 4 are the controller's four view velocities, and rate 5 is its maximum velocity. |
-| Slew Target | The last GoTo target. |
-| Mount Type | Always **Fork (Eq)**. |
-| PEC Playback | Turns PEC on or off. Only useful when **PEC Trained** is lit. |
-| Velocities (arcsec/s) | The four view velocities and the maximum velocity of each axis. Read-only. |
-| AG Guide Rate | The rate the controller uses for ST-4 guide inputs on the AG port, in arcseconds per second. |
-| Consistent Approach | When Yes, every GoTo finishes from the same declination direction to take up backlash. |
-| Consistent Approach Dec | The direction the approach finishes from: North or South. |
-| Consistent Approach Offset | How far past the target the approach starts, 1 to 60 arcminutes. |
-| GoTo Orientation | The scope orientation a GoTo uses: Primary, Secondary, Current, or Fastest. |
-| GoTo Blocks AG | Whether the autoguider inputs are ignored during a GoTo. |
-| PEC Trained | Lit when the controller has a PEC model. |
+| Motion N/S, Motion W/E | **North** / **South** and **West** / **East**. The telescope moves while the button is held. |
+| Reverse | **North/South** and **West/East** checkboxes. |
+| Slew Rate | A list of **1x**, **2x**, **3x**, **4x**, and **5x**. The numeric rates for those steps are on **Velocities ("/s)**. |
+| Slew Target | The last GoTo target, **RA (hh:mm:ss)** and **DEC (dd:mm:ss)**. |
+| Mount Type | **ALTAZ**, **Fork (Eq)**, or **GEM**. This driver reports **Fork (Eq)**. |
+| PEC Playback | **PEC OFF** or **PEC ON**. The driver refuses **PEC ON** unless **PEC Training** reads **Trained**. |
+| Velocities ("/s) | Read-only. Elements **View 1 (")**, **View 2 (")**, **View 3 (")**, **View 4 (")**, **VelMax X (")**, and **VelMax Y (")**, in arcseconds per second. |
+| AG Guide Rate | The ST-4 guide rate. The element is **Guide (")**. |
+| View Motion | Read-only. Element **View**. One line for the handpaddle view, mirror, invert, and slew. |
+| Cons Approach | **Yes** or **No**. When Yes, every GoTo finishes from the same declination direction to take up backlash. |
+| Approach Dec | **North** or **South**. |
+| Approach Offset | How far past the target the approach starts. The element is **Offset (arcmin)**, from 1 to 60. |
+| GoTo Orientation | **Primary**, **Secondary**, **Current**, or **Fastest**. |
+| GoTo Blocks AG | **Yes** or **No**. Whether the autoguider inputs are ignored during a GoTo. |
+| PEC Training | Read-only. Element **Status**. **Trained** when the controller has a PEC model, **Not trained** when it does not, and a dash when the driver has not read the answer yet. |
 
 ### Options
 
-![Options tab](./images/options.webp)
+![Options tab](./images/options.png)
 
 | Row | What it does |
 | --- | --- |
-| Polling | How often the driver reads the controller, 200 to 5000 ms. The default is 1000 ms. |
-| Configuration | Loads, saves, restores, or deletes the driver's saved configuration. The saved configuration includes the settings file paths and the network settings. |
-| Snoop devices, Dome Policy, Joystick, Snoop Joystick | INDI's standard mount options. |
+| Polling | How often the driver reads the controller. The element is **Period (ms)**, from 200 to 5000. The default is 1000. |
+| Configuration | **Load**, **Save**, **Default**, and **Purge**. The saved configuration includes the settings file paths and the network settings. |
+| Snoop devices | Two rows, **GPS** and **DOME**. The GPS name is left blank on purpose, so an external GPS cannot change this mount's site or clock. Use the controller's own GPS, the **GPS** row on Site Management. The **DOME** name is the dome to watch, and **Dome Policy** still applies. |
+| Dome Policy | **Dome ignored** or **Dome locks**. |
 | Time Policy | **Read controller** (default) leaves the controller clock alone. **Push to controller** sets it from the client. |
 | Location Policy | **Read controller** (default) keeps the controller's site. **Push to selected site** writes the client's latitude and longitude to the selected site. |
 | On Disconnect | **Keep tracking and GoTo** (default) or **Stop motion on disconnect**. |
+| Joystick | **Enable** or **Disable**. |
+| Snoop Joystick | The joystick device name. The element is **Device**. |
 
 ### Site Management
 
-![Site Management tab](./images/site-management.webp)
+![Site Management tab](./images/site.png)
 
 Time and location are read from the controller by default, so a client cannot overwrite the observatory's configuration. Change this with **Time Policy** and **Location Policy** on the Options tab.
 
 | Row | What it does |
 | --- | --- |
-| UTC | The time the client sends. It is only written to the controller when **Time Policy** is **Push to controller**. |
-| Scope Location | The site latitude, longitude, and elevation. While **Location Policy** is **Read controller**, a latitude or longitude sent by a client is ignored. |
-| Park Options | **Current** (`PARK_CURRENT` on `TELESCOPE_PARK_OPTION`) stores the current position as the park position. It sends the controller's mark-park command and needs a completed alignment. The mount must be idle or tracking. **Default** does not apply a built-in park position: this controller keeps the park position itself. |
+| UTC | **UTC Time** and **UTC Offset**. Press **Time** to send them. They are written to the controller only when **Time Policy** is **Push to controller**. |
+| Scope Location | **Lat (dd:mm:ss.s)**, **Lon (dd:mm:ss.s)**, and **Elevation (m)**. While **Location Policy** is **Read controller**, a latitude or longitude sent by a client is ignored. |
+| Park Options | **Current**, **Default**, **Write Data**, and **Purge Data**. **Current** stores the current position as the park position. It sends the controller's mark-park command and needs a completed alignment. The mount must be idle or tracking. **Default** does not apply a built-in park position: this controller keeps the park position itself. |
 | Controller Site | The controller's site as it reports it, with a signed longitude. Read-only. |
 | Controller Time | The controller's clock and date format. Read-only. |
-| GPS Time, GPS Position | Whether the controller takes its time and its position from its GPS receiver. Shown only on controllers with GPS. |
-| GPS | The GPS status, time and position sources, GPS latitude and longitude, and elevation. Read-only. |
-| Park Axial | The park position as axis angles. Marking the current position with **Current** on **Park Options** is the recommended way to set it. |
-| Site | Selects one of the controller's seven stored sites. |
-| Site Name, Site Place | The selected site's name, latitude, east longitude, and time zone. |
-| UT1-UTC | The UT1 correction in seconds. |
+| GPS Time, GPS Position | Whether the controller takes its time and its position from its own GPS receiver. Shown only on controllers with GPS. On a permanent observatory, turn **GPS Position** on only for the initial setup, then leave it off, so later GPS position updates do not invalidate the controller's alignment. |
+| GPS | Read-only. Elements **Status**, **Time source**, **Position source**, **GPS latitude**, **GPS longitude**, and **Elevation above sea level**. This is the controller's built-in GPS, not a snooped device. |
+| Park Axial | **Park X (deg)** and **Park Y (deg)**. Marking the current position with **Current** on **Park Options** is the recommended way to set it. |
+| Site | A list of the controller's seven stored sites, **Site 1** through **Site 7**. |
+| Site Name, Site Place | The selected site's name, latitude, east longitude, and time zone. **Site Place** elements are **Latitude (deg)**, **Longitude east (deg)**, and **Timezone (h east)**. |
+| UT1-UTC | The UT1 correction in seconds. The element is **UT1-UTC (s)**, from −1 to +1. |
 
 INDI stores longitude as 0 to 360 degrees east, so 119° W shows as 241° in **Scope Location**. **Controller Site** and **Site Place** show the signed value. The controller has no elevation command. While GPS position is on, elevation follows the GPS height. With GPS position off, elevation can be edited.
 
 ### ATCS
 
-![ATCS tab](./images/atcs.webp)
+![ATCS tab](./images/atcs.png)
 
 | Row | What it does |
 | --- | --- |
 | Sync Mode | **Auto** aligns from the target unless the alignment is Complete, and calibrates when it is. **Calibrate only** and **Align only** force one or the other. |
-| Verify Prompt, Verify Answer | Some commands make the controller ask for confirmation. The question appears in **Verify Prompt**. Answer with **OK** or **Cancel**. The driver never answers for you. |
-| Verify Timeout | How long an unanswered question waits before the driver cancels it, 5 to 600 seconds. |
+| Verify Prompt | The question the controller is asking. The element label is **Prompt from Controller**. Read-only. |
+| Verify Answer | **OK** or **Cancel**. The driver never answers for you. |
+| Verify Timeout | How long an unanswered question waits before the driver sends Cancel. The element label is **Send Cancel after (s)**, from 5 to 600 seconds. |
 | Controller | The controller model and firmware version. |
 | Link | The state of the link to the controller. |
-| Controller Message | The last status message from the controller. |
+| Controller Message | The last status message from the controller. The element is **Last message**. |
 | Mount | The alignment and mount type, and whether each axis has an encoder. |
 | Home | Whether the home index has been discovered, whether the mount is at home, and any home error. |
-| Home Index | The home index position of each axis, in degrees. |
-| Home Timeout | How long a home index seek may take, 10 to 180 seconds. The time starts when the slew to the home anchor ends. |
+| Home Index | The home index position of each axis, **Index X (deg)** and **Index Y (deg)**. |
+| Home Timeout | How long a home index seek may take. The element is **Timeout (s)**, from 10 to 180. The time starts when the slew to the home anchor ends. |
 | Home Direction X, Home Direction Y | Which way each axis seeks the home index. |
 | Alignment Type | Polar or AltAz. |
-| Calibration Blocking | While Yes, a Sync that would calibrate is refused. |
-| Fault Clear Arm, Clear Event Faults | Clears latched stall, overcurrent, and overspeed faults. Select **Arm clear** first. |
-| Void Alignment Arm, Void Alignment | Discards the alignment. Select **Arm void** first. |
-| Home Discover Confirm, Home Discover | Finds the home index positions. The telescope must be aligned. Select **I am at the telescope** first, and only when you are. |
-| LED Brightness | The controller's LED level, 0 to 8. |
-| Settings File, All Settings | See [Settings files](#settings-files). |
+| Cal Blocking | While Yes, a Sync that would calibrate is refused. |
+| Fault Clear Arm, Clear Event Faults | Clears latched stall, overcurrent, and overspeed faults. The arm choices are **Not armed** and **Arm clear**. The clear button is **Clear stall/overcurrent/overspeed**. Select **Arm clear** first. |
+| Void Align Arm, Void Alignment | Discards the alignment. The arm choices are **Not armed** and **Arm void**. The button is **Void alignment**. Select **Arm void** first. |
+| Discover Confirm, Home Discover | Finds the home index positions. The telescope must be aligned. On **Discover Confirm**, select **I am at the telescope** first, and only when you are. The other choice is **Not at the telescope**. The discover button is **Discover home indexes**. |
+| LED Brightness | The controller's LED level, 0 to 8. The element is **Level (0-8)**. |
 
 ### ATCS Limits
 
-![ATCS Limits tab](./images/atcs-limits.webp)
+![ATCS Limits tab](./images/atcs_limits.png)
 
 | Row | What it does |
 | --- | --- |
-| Soft Limit | The soft limit the mount has reached, or None. |
-| Time To Limit | The time left before tracking reaches the east or west soft limit, in seconds. |
-| Limit Status | A light for each soft limit, the meridian warning, the RA and Dec hard limits, and each axial limit. Green is clear, red means the limit has been reached, and the meridian warning turns yellow. |
-| Soft Limits | The east, west, down, and up limits, whether the up limit is on (1) or off (0), the meridian warning angle, and the GoTo horizon. All in degrees. |
+| Soft Limit | The soft limit the mount has reached, or None. The element is **Soft limit**. |
+| Time To Limit | The time left before tracking reaches the east or west soft limit. The element is **Seconds to E/W limit**. |
+| Limit Status | Lights labelled **Down soft**, **Up soft**, **East/West soft**, **Meridian warn**, **Hard RA**, **Hard Dec**, **Axial east**, **Axial west**, **Axial up**, and **Axial down**. Green is clear and red means that limit has been reached. |
+| Soft Limits | **East (deg)**, **West (deg)**, **Down (deg)**, **Up (deg)**, **Up enabled**, **Meridian warn (deg)**, and **GoTo horizon (deg)**. |
 | Meridian Avoidance | None, Lower, or Full(GEM). |
 
 > [!WARNING]
@@ -244,47 +239,69 @@ INDI stores longitude as 0 to 360 degrees east, so 119° W shows as 241° in **S
 
 ### ATCS Status
 
-![ATCS Status tab](./images/atcs-status.webp)
+![ATCS Status tab](./images/atcs_status.png)
 
 All rows on this tab are read-only.
 
 | Row | What it shows |
 | --- | --- |
-| Motor Steps | Motor steps per revolution for each axis. |
-| Axial Position | Each axis's angle in degrees and velocity in arcseconds per second. |
+| Motor Steps | Motor steps per revolution, **Steps/rev X** and **Steps/rev Y**. This is the controller's live count. The number you edit is on ATCS Setup, under **Motors**. |
+| Axial Position | Each axis's angle in degrees and velocity in arcseconds per second: **Axial X (deg)**, **Axial Y (deg)**, **Vel X ("/s)**, **Vel Y ("/s)**. |
 | Pointing Model | Whether DynaCorr and refraction correction are on. |
 | Refraction Inputs | The pressure and temperature used for refraction. |
 | Supply | The controller's supply voltage. |
-| Autoguider Inputs | The live state of the AG port's Up, Down, Left, and Right inputs, as four digits. |
+| Autoguider Inputs | The live state of the AG port's Up, Down, Left, and Right inputs, as four digits. The element is **UDLR**. |
 | Comms Counters | Commands sent, and counts of extraneous and overlapped characters, overflows, overruns, framing errors, and timeouts. |
 
 ### Pointing
 
-![Pointing tab](./images/pointing.webp)
+![Pointing tab](./images/pointing_1.png)
+
+![Pointing tab, scrolled](./images/pointing_2.png)
 
 | Row | What it does |
 | --- | --- |
-| Pointing File, Pointing Parameters | Save or load the pointing parameters only. See [Settings files](#settings-files). |
-| Refraction | Refraction correction on (1) or off (0), the pressure and temperature, and DynaCorr on (1) or off (0). |
-| Pointing Terms | The 31 pointing-model terms: index, scale, non-perpendicularity, fork and tube flexure, pole alignment, flop, and the periodic X, Y, U, and V terms. |
+| Pointing File | The path of the pointing-only file. The element is **File**. |
+| Pointing Params | **Save pointing parameters** or **Load pointing parameters**. |
+| Refraction | **Refraction enabled**, **Pressure**, **Temperature**, and **DynaCorr enabled**. Use 1 for on and 0 for off. |
+| Pointing Terms | The pointing-model terms, including **Index X (")**, **Index Y (")**, **Scale X**, **Scale Y**, **Y non-perp**, **Y dynamic non-perp**, **Optical non-perp**, **Fork flexure**, **Pole angle**, **Pole horizontal**, **Flop**, **Tube flexure sin**, **Tube flexure tan**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms. |
 
 Writes on this tab are refused while the mount is moving.
 
 ### ATCS Setup
 
-![ATCS Setup tab, top](./images/atcs-setup-1.webp)
+![ATCS Setup tab](./images/atcs_setup_1.png)
 
-![ATCS Setup tab, bottom](./images/atcs-setup-2.webp)
+![ATCS Setup tab, scrolled](./images/atcs_setup_2.png)
 
-These are commissioning settings.
+These are commissioning settings. The rows appear in this order:
+
+1. **Setup Arm**
+2. **Settings File**
+3. **All Settings** (Load and Save)
+4. **Motors**
+5. **Drift Trim**
+6. **Drift Result**
+7. **Encoders**
+8. **Backlash**
+9. **Gearing**
+10. **Hard Limits**
+11. **Motor polarity X**
+12. **Motor polarity Y**
+13. **Y polarity valid in**
+14. **Encoder polarity X**
+15. **Encoder polarity Y**
 
 > [!CAUTION]
-> Wrong values here can drive the telescope into its mechanical stops. Every write on this tab needs **Setup Arm** set to **Arm setup writes**, and is refused while the mount is moving. Setup Arm stays armed until you switch it off or the driver disconnects.
+> Wrong values here can drive the telescope into its mechanical stops. Every write on this tab needs **Setup Arm** set to **Arm setup writes**, and is refused while the mount is moving. Setup Arm stays armed until you switch it off or the driver disconnects. The choices are **Not armed** and **Arm setup writes**.
 
 | Row | What it does |
 | --- | --- |
 | Setup Arm | Allows writes on this tab, and a full settings load. |
-| Motors | Steps per revolution, maximum velocity, and maximum acceleration for each axis. |
+| Settings File, All Settings | The path, then **Save all settings** and **Load all settings**. See [Settings files](#settings-files). |
+| Motors | **Steps/rev X**, **Steps/rev Y**, **VelMax X ("/s)**, **VelMax Y ("/s)**, **AccelMax X ("/s^2)**, and **AccelMax Y ("/s^2)**. The left-hand steps/rev number is always the controller's real count. See [Drift trim](#drift-trim) before you change steps/rev. |
+| Drift Trim | The measured drift, in arcsec/min. See [Drift trim](#drift-trim). |
+| Drift Result | The steps/rev count that **Set** on **Motors** will write. See [Drift trim](#drift-trim). |
 | Encoders | Encoder on or off and counts per revolution for each axis, the calibration disparity, and the track-lock settings. |
 | Backlash | Backlash compensation on or off, burst rate, and magnitude for each axis. |
 | Gearing | The X gear period, and the gear index, its hysteresis, and its gate. |
@@ -293,14 +310,122 @@ These are commissioning settings.
 
 On this tab and the Pointing tab, a value of 1 means Yes and 0 means No.
 
+## Drift trim
+
+Drift trim turns a measured tracking error into a new steps/rev count. **Set** on **Drift Trim** only stages the new steps/rev count, shown in **Drift Result**. The write happens later, when you press **Set** on **Motors**.
+
+The two fields are **RA/X arcsec/min** and **DEC/Y arcsec/min**.
+
+### Sign
+
+A positive number means the mount tracks **fast**. On the RA axis, fast tracking makes the stars drift east and the plate-solved RA **decrease**. The rate is RA-axis arcseconds per minute: 15 times the change in seconds of RA. Do not multiply by cos(Dec).
+
+A negative number means the mount tracks slow.
+
+The same sign is used for Dec: positive means that axis is running fast. On an equatorial mount, Dec drift is usually polar misalignment, not the gearing. Polar-align before you trim Dec. See [Measuring the drift](#measuring-the-drift).
+
+### What Set on Drift Trim does
+
+The driver reads the controller's current steps/rev and computes
+
+```text
+f = drift / (15.041067 × 60)
+new count = round(controller / (1 + f))
+```
+
+`15.041067` is the sidereal rate in arcseconds per second. A positive drift makes `f` positive, so the new count is smaller and the axis runs faster.
+
+Rules:
+
+- The new **Set** replaces any previous proposal. It does not stack on top of it.
+- A zero drift, or a drift that rounds to the same count, clears the proposal.
+- A drift that would move the count outside 1000 to 99999998, or by more than 5 percent, is refused. Exactly 5 percent is allowed. The previous proposal is left as it was.
+- You can compute the proposal while the mount is tracking. You cannot write it until the mount is parked or idle.
+
+### Drift Result
+
+**Drift Result** has one line for X and one for Y.
+
+- Nothing waiting: `-`
+- A count waiting: `Staged X: 48,128,695 (now 48,384,000)`
+
+The first number is the count that will be written. The number after **now** is the controller's current count. Y uses the same shape.
+
+The light on the row:
+
+| Light | Meaning |
+| --- | --- |
+| Busy (yellow) | At least one axis has a staged count. |
+| Idle | Nothing is staged. This is also the state after a successful write, a zero drift, or a disconnect. |
+| Alert (red) | The last attempt to write a staged count was refused, for example because Setup Arm was off or the mount was not parked or idle. |
+
+### Writing the count
+
+1. On **Setup Arm**, select **Arm setup writes**.
+2. Park the mount, or leave it idle. Stop tracking, slewing, and GoTo.
+3. On **Motors**, leave the steps/rev spin box showing the controller's current count if you want the staged value. Type a different whole number if you want that number instead. A typed number wins.
+4. Press **Set** on **Motors**.
+
+The left-hand number then updates to whatever the controller reports. The controller keeps the new steps/rev across a power cycle. The write clears the controller's alignment. **Alignment** on Main Control is read again immediately and will show **NotAligned**. Align on a star before the next GoTo.
+
+Steps/rev must be a whole number from 1000 to 99999998, and within 5 percent of the count the controller already has.
+
+## Measuring the drift
+
+Use two plate solves of the same field, with guiding off, so the drift is the mount's tracking and not the guider.
+
+1. Polar-align first if you care about Dec. Dec drift on an equatorial mount is mostly polar misalignment.
+2. Pick a field near the meridian and the celestial equator, well above the horizon, so refraction is small.
+3. Start sidereal tracking. Turn guiding off.
+4. In Ekos **Align**, run a solve only. Do not sync. A sync would change the pointing model between the two solves.
+5. Write down the solved RA, the solved Dec, and the time.
+6. Wait a fixed interval. Ten to twenty minutes is a practical start. A longer wait makes the rate more precise.
+7. Solve again, still with no sync. Write down the new RA, Dec, and time.
+
+RA drift in arcseconds per minute is
+
+```text
+(RA2 − RA1, in seconds of time, × 15) / minutes elapsed
+```
+
+That formula is negative when the solved RA fell. A falling solved RA means the mount is tracking fast, so you enter the **positive** number in **RA/X arcsec/min**. A rising solved RA means the mount is tracking slow, so you enter a negative number.
+
+Do not multiply by cos(Dec). The field wants RA-axis arcseconds, which are already 15 times the seconds of RA.
+
+Repeat the pair of solves two or three times and average the values you will type in. One noisy solve can move the steps/rev by more than the real error.
+
+Dec drift is `(Dec2 − Dec1, in arcseconds) / minutes`. Do not put a large Dec number into **DEC/Y arcsec/min** until polar alignment is good and you have a reason to believe the Dec gearing is the cause.
+
+### Worked example
+
+First solve: RA 06h 42m 05s at 22:00:00.
+
+Second solve: RA 06h 41m 54s at 22:34:28.
+
+The solved RA fell by 11 seconds of time. That is `11 × 15 = 165` RA-axis arcseconds. The wait was 34 minutes and 28 seconds, which is `34 + 28/60 = 34.4667` minutes.
+
+```text
+165 / 34.4667 = 4.787 arcsec/min
+```
+
+The solved RA decreased, so the mount tracks fast. Enter **+4.787** in **RA/X arcsec/min**, not −4.787.
+
+If the controller's steps/rev is 48,384,000, that drift stages **48,128,695**. **Drift Result** then reads:
+
+```text
+Staged X: 48,128,695 (now 48,384,000)
+```
+
+Press **Set** on **Motors**, with the spin box left on 48,384,000, while the mount is parked or idle and Setup Arm is on. Then align on a star before the next GoTo.
+
 ## Settings files
 
-The driver reads and writes the settings file format that Maestro saves, so a file can move between Maestro and the driver.
+The driver reads and writes a settings-file text format, so a file saved here can be loaded again later.
 
 | Tab | Controls | What is saved and loaded |
 | --- | --- | --- |
-| Pointing | Pointing File, Pointing Parameters | The 37 pointing parameters and nothing else |
-| ATCS | Settings File, All Settings | All 208 telescope settings |
+| ATCS Setup | Settings File, then All Settings | All telescope settings. Load needs **Setup Arm**. |
+| Pointing | Pointing File, then Pointing Params | The pointing parameters and nothing else |
 
 Type the path of the file and press **Set**, then press **Save** or **Load**. The path is on the computer that runs the driver. The defaults are `~/.indi/ATCS_pointing.txt` and `~/.indi/ATCS_settings.txt`. Save creates the folder if it is missing. The paths are kept when you save the driver configuration on the Options tab.
 
@@ -310,24 +435,24 @@ Loading follows these rules:
 - A file with a line the driver does not recognise is refused, and nothing is sent. On the Pointing tab, so is a file with any line that is not a pointing parameter.
 - Only values that differ from the controller's are sent. If the controller still refuses a value after a second try, every value already sent is put back.
 - A load is refused while the mount is moving. Loading every setting also needs **Setup Arm**.
-- The file's coordinate format and epoch are applied when the driver disconnects, because the driver needs its own while connected.
 - After loading every setting, disconnect and connect again so all tabs show the new values.
 
 Saving will not overwrite a file that is not a settings file.
 
 ## Troubleshooting
 
-- **No USB connection:** close Maestro, check that the port is the controller's FTDI device and the baud rate is 115200, and check that your account can open serial ports.
+- **No USB connection:** check that the port is the controller's FTDI device and the baud rate is 115200, and check that your account can open serial ports.
 - **No Ethernet connection:** check that the passcode is set and is not `0xFFFF0000`, that **Server** shows the controller's address and port 399, and that the controller was power-cycled after its network settings changed.
-- **GoTo refused:** the controller is not aligned, the mount is parked, or the target is outside the soft limits or below the GoTo horizon. Check **Alignment** on Main Control and the lights on ATCS Limits.
+- **GoTo refused:** the controller is not aligned, the mount is parked, or the target is outside the soft limits or below the GoTo horizon. Check **Alignment** on Main Control and the lights on ATCS Limits. A steps/rev write clears the alignment.
 - **Coordinates in Alert:** the controller is not aligned. Align or Sync on a known star.
 - **Manual motion is slow:** the controller is not aligned, so the driver allows slew rates 1 and 2 only.
+- **Drift Result stays red:** the staged count was not written. Arm setup writes, park or stop the mount, and press **Set** on **Motors** again.
 - **A setting is refused:** stop the mount first. For the ATCS Setup tab, select **Arm setup writes** on **Setup Arm**.
 - **"Internal error" from the controller:** the driver stops sending commands. Power-cycle the controller and reconnect.
 
 ## Tested configuration
 
-Automated tests run the driver against a simulated controller on Linux and on macOS (Apple Silicon), over both serial and ATCP. On a PrimeTCS-Ui with firmware 4.00.103, the full set of telescope-control commands was run over USB and over Ethernet.
+On a PrimeTCS-Ui with firmware 4.00.103, the full set of telescope-control commands was run over USB and over Ethernet. Writing steps/rev was shown to clear the alignment.
 
 ## License
 
