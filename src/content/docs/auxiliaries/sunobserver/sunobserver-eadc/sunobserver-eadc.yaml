@@ -1,0 +1,14 @@
+# Display Names (Human-Friendly - Required)
+driver_name: Sunobserver eADC
+manufacturer_name: Sunobserver
+
+# Categories (Required - can be multiple)
+categories:
+  - auxiliaries
+
+# Additional Metadata (Optional)
+website: en.sherizhe.com
+executable: indi_sunobserver_eadc
+platforms: Linux, BSD, OSX
+author: Konstantin Baranov
+version: 1.0
