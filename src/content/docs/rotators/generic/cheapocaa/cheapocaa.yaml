@@ -1,0 +1,10 @@
+# Display Names (Human-Friendly - Required)
+driver_name: CheapoCAA
+categories: ["rotators"]
+manufacturer_name: Generic
+# Additional Metadata (Optional)
+website: github.com/hcomet/CheapoCAA
+executable: indi_cheapocaa
+platforms: Linux, BSD, OSX
+author: Stephen Hillier
+version: 1.0
