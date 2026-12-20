@@ -30,6 +30,8 @@ Current features of the Celestron NexStar driver:
 -   Slew rates adjustment
 -   Parking
 -   Tracking modes: Alt/Az, Eq North, Eq South
+-   Custom tracking: continuous signed rates on both motors, for clients such as satellite trackers (driver 3.8+, see below)
+-   Az/Alt read from the mount in the **Horizontal Coords** property (driver 3.8+)
 -   Time/location setting
 -   Pulse guiding
 -   Joystick support
@@ -80,13 +82,46 @@ are available:
 
 The  **Abort Motion**  button can be used to stop the mount at any time.
 
-Tracking can be engaged and disengaged by pressing the On/Off buttons in the **Tracking**  property.
+Tracking can be engaged and disengaged by pressing the On/Off buttons in the **Tracking**  property. The **Track Mode** property selects Sidereal, Solar, Lunar or Custom; on Alt-Az mounts only Sidereal and Custom can be selected. See [Custom tracking](#custom-tracking).
+
+**Horizontal Coords** shows the azimuth and altitude read from the mount every polling period (hand controller firmware 1.2 and later).
 
 Mount parking and unparking is controlled by the  **Parking**  property.
 
 The  **Use Pulse Cmd**  property can be enabled to guide the mount through the communications interface and eliminates the requirement of using an ST-4 cable to guide the mount.
 
 Most of the functions of this panel are available through the contextual menu shown by clicking the left mouse button in the KStars sky map, so the user don't need to enter the target coordinates manually.
+
+### Custom tracking
+
+Custom tracking drives both motors at continuous, signed rates. It is meant for clients that compute the motion themselves, for example satellite trackers. It needs hand controller firmware 2.3 or later.
+
+1. Set **Track Mode** (`TELESCOPE_TRACK_MODE`) to **Custom** (`TRACK_CUSTOM`).
+2. Set the rates in **Track Rates** (`TELESCOPE_TRACK_RATE`), in arcseconds per second.
+3. Turn **Tracking** (`TELESCOPE_TRACK_STATE`) on.
+
+The rates are **axis rates**, not sky rates:
+
+| Element | Alt-Az mount | Equatorial mount |
+|---|---|---|
+| RA/Az axis (`TRACK_RATE_RA`) | azimuth motor | RA motor |
+| DE/Alt axis (`TRACK_RATE_DE`) | altitude motor | Dec motor |
+
+On an Alt-Az mount the sign gives the motor direction. On an equatorial mount, as in other INDI drivers, +15.04 arcsec/s on the RA axis tracks the stars in both hemispheres (the driver turns the RA motor the other way on EQ South).
+
+When connecting, the rates default to 15.04 and 0 arcsec/s on equatorial mounts, so Custom starts out tracking the stars, and to 0 and 0 on Alt-Az mounts, so the axes stand still. Rates loaded from the configuration replace the defaults.
+
+Connecting and loading the configuration never start custom tracking. If the hand controller is tracking, the track mode shows Sidereal and saved rates are kept; select **Custom** to start custom tracking with them.
+
+The limit is ±16383 arcsec/s (about 4.55°/s) per axis, which is what the mount's variable-rate command can carry. The mount takes rates in steps of 0.25 arcsec/s, so for example 15.041 is sent as 15.0.
+
+While custom tracking is on, the mount's own tracking is off. Selecting Sidereal (or Solar or Lunar on equatorial mounts) gives tracking back to the hand controller.
+
+Rates can be changed while tracking. As for every INDI mount, the driver refuses to reverse the sign of a rate while tracking: switch tracking off, set the new rates and switch it on again.
+
+Abort, GoTo and Park stop the custom rates. After a GoTo, tracking resumes at the custom rates that are set. Selecting Custom during a GoTo takes effect when the slew completes.
+
+For custom tracking on an Alt-Az mount, align the mount in the hand controller first, so that **Horizontal Coords** reports the true azimuth and altitude.
 
 ### 3. Options
 
@@ -97,7 +132,7 @@ The Options tab is used to set debugging and other configuration options, as wel
 -   **Polling period**: The INDI driver reads values from the mount periodically. The reading period in milliseconds can be changed using this field.
 -   **Debug**: Enable debug logging where verbose messages can be logged either directly in the client or a file. If Debug is enabled, advanced properties  
     are created to select how to direct debug output. [Watch a video on how to submit logs](https://stellarmate.com/support/logs-submission.html).
--   **Simulation**: Enable to disable simulation mode for testing purposes.
+-   **Simulation**: Enable to disable simulation mode for testing purposes. The simulated mount slews, tracks and parks, and moves its axes at the commanded rates in custom tracking. In simulation, **Sim Track Mode** in the **Simulation** tab chooses whether the simulated mount behaves as an Alt-Az, EQ North or EQ South mount; it takes effect when connecting.
 -   **Configuration**: Load or save the driver settings to a file. Click default  
     to restore default settings that were shipped with the driver.
 -   **Scope Properties**: Enter the Primary and Seconday scope information. Up to six different configurations for Primary and Secondary Guider telescopes can be saved separately, each with an optional unique label in Scope Name property.
