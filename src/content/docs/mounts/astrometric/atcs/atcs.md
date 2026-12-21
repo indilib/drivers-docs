@@ -7,7 +7,7 @@ thumbnail: ./atcs.webp
 
 This driver controls a telescope that runs the Astrometric Telescope Control System (ATCS). It talks to a PrimeTCS-Ui controller, or the older SkyWalker, over USB serial or Ethernet. KStars/Ekos and StellarMate can then point the telescope, and change its settings, without Maestro or a Windows computer. Select **Astrometric ATCS** in the telescope section of your Ekos equipment profile.
 
-This page describes driver version **1.15**.
+This page describes driver version **1.16**.
 
 In the INDI catalogue the manufacturer is **Astrometric**, the same name as DomePro2.
 
@@ -27,7 +27,7 @@ The driver covers the telescope only. The dome, focuser, rotator, and filter whe
 - Soft limits, GoTo horizon, and meridian avoidance, readable and writable.
 - Live status: alignment state, move mode, scope orientation, faults, limit lights, time to limit, velocities, GoTo progress, axis positions, autoguider inputs, supply voltage, and communication counters.
 - Controller sites 1 to 7, the controller's own GPS, and UT1-UTC.
-- The pointing model and refraction settings.
+- The pointing model and refraction settings. **Current Coefficients** on the Pointing tab reads and writes the 31 pointing terms.
 - Controller setup: motors, encoders, backlash, gearing, hard limits, and polarities, behind an arming switch.
 - The controller's Ethernet address, subnet, gateway, and ATCP passcode.
 - Saving and loading settings files, either every telescope setting or the pointing parameters only.
@@ -265,8 +265,15 @@ All rows on this tab are read-only.
 | Pointing Params | **Save pointing parameters** or **Load pointing parameters**. |
 | Refraction | **Refraction enabled**, **Pressure**, **Temperature**, and **DynaCorr enabled**. Use 1 for on and 0 for off. |
 | Pointing Terms | The pointing-model terms, including **Index X (")**, **Index Y (")**, **Scale X**, **Scale Y**, **Y non-perp**, **Y dynamic non-perp**, **Optical non-perp**, **Fork flexure**, **Pole angle**, **Pole horizontal**, **Flop**, **Tube flexure sin**, **Tube flexure tan**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms. |
+| Current Coefficients | The same 31 DynaCorr pointing terms as **Pointing Terms**, with the same catalog ranges. Read and write. The property is `ATCS_PM_CURRENT`. |
 
 Writes on this tab are refused while the mount is moving.
+
+**Current Coefficients** (`ATCS_PM_CURRENT`) is a read/write (`IP_RW`) number property. A remote INDI client reads and writes the pointing coefficients directly over the INDI protocol. The 31 elements, and their catalog ranges, are the same as **Pointing Terms** (`ATCS_POINTING_TERMS`): **IX**, **IY**, **SX**, **SY**, **YX**, **YXD**, **OY**, **FF**, **SA**, **SH**, **FL**, **FS**, **FT**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms (**X1F**, **X1M**, **X1P**, and the same three for X2, Y1, Y2, U1, and V1). Index, scale, non-perpendicularity, flexure, pole, and flop terms run from −10000 to 10000. Frequency terms run from 1 to 20, magnitude terms from 0 to 900, and phase terms from −180 to 180.
+
+A write is refused while the mount is moving or the driver is disconnected. The driver checks every element against its catalog range before it sends any setter (`PSix`, `PSiy`, and the rest of the catalog). It then reads the getters back. Success publishes `IPS_OK`. A failed check or write publishes `IPS_ALERT` and logs an error. A value outside its range sends nothing.
+
+**Pointing File** (`ATCS_POINTING_FILE`) and **Pointing Params** (`ATCS_POINTING_FILE_ACTION`) are the pointing-file path and its save and load buttons. Loading a pointing file refreshes **Current Coefficients**.
 
 ### ATCS Setup
 
@@ -435,6 +442,7 @@ Loading follows these rules:
 - A file with a line the driver does not recognise is refused, and nothing is sent. On the Pointing tab, so is a file with any line that is not a pointing parameter.
 - Only values that differ from the controller's are sent. If the controller still refuses a value after a second try, every value already sent is put back.
 - A load is refused while the mount is moving. Loading every setting also needs **Setup Arm**.
+- Loading the pointing parameters refreshes **Current Coefficients** (`ATCS_PM_CURRENT`).
 - After loading every setting, disconnect and connect again so all tabs show the new values.
 
 Saving will not overwrite a file that is not a settings file.
