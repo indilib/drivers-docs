@@ -18,7 +18,7 @@ Temperature control is available if the camera is equipped with TEC cooler. Depe
 
 If you directly set the temperature, the driver switches to automatic cooler mode where the cooler power is adjusted by the driver until the desired temperature is reached and kept. Some camera allow manual TEC control where you can directly set the TEC cooler power. In this manual mode, the cooler power is kept constant regardless of the temperature. Manual mode can be useful for advanced users who wishes to slow the cooling process for their camera since the QHY driver starts cooling to 100% when a lower temperature is requested.
 
-In the Main Control tab, **Cooling Power** reports the cooler output as a percentage from 0 to 100%. Starting with driver version 2.10, every confirmed 0% reading is published, so automation clients can observe consecutive zero-power readings during cooler shutdown. Invalid power readings put the property into the Alert state until a valid reading is received.
+In the Main Control tab, **Cooling Power** reports the cooler output as a percentage from 0 to 100%. Starting with driver version 2.10, the property is updated when the reported percentage changes or when its Alert state changes. Invalid power readings put the property into the Alert state until a valid reading is received.
 
 You can also enable video streaming and save recording in LuCam SER format or OGV format. When enabling video streaming, the  _Rate Divisor_  property decides how many frames to skip before sending it to the client while the FPS sets the desired frames-per-second requested. When tested on embedeed platforms like Raspbeerry PI, the frames due to USB 2.0 limitations are in the range of 12-18 FPS.
 
@@ -31,6 +31,10 @@ indiserver -v indi_qhy_ccd
 ![Streaming](./images/streaming.webp)
 
 Once you're connected, you can capture images as FITS from the camera. You can also adjust gain and set temperature if cooling is supported. Images can be downloaded to the client or saved directly to the hard disk. If the CCD has an ST4 port, it should supported guiding via any INDI-compatible guiding application such as Ekos/PHD2.
+
+### Linux USB firmware loading
+
+Some QHY cameras require an FX3-capable `fxload` utility to initialize over USB. If the Linux distribution's loader lacks FX3 support, camera detection may require an external FX3-capable loader and compatible udev rules. See [Ubuntu bug #2101790](https://bugs.launchpad.net/bugs/2101790) for details.
 
 ### Amp Glow Control
 
