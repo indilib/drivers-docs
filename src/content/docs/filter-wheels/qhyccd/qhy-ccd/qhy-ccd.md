@@ -29,6 +29,10 @@ indiserver -v indi_qhy_ccd
 
 Once you're connected, you can capture images as FITS from the camera. You can also adjust gain and set temperature if cooling is supported. Images can be downloaded to the client or saved directly to the hard disk. If the CCD has an ST4 port, it should supported guiding via any INDI-compatible guiding application such as Ekos/PHD2.
 
+### Linux USB firmware loading
+
+Some QHY cameras require an FX3-capable `fxload` utility to initialize over USB. If the Linux distribution's loader lacks FX3 support, camera detection may require an external FX3-capable loader and compatible udev rules. See [Ubuntu bug #2101790](https://bugs.launchpad.net/bugs/2101790) for details.
+
 ### Amp Glow Control
 
 Some cameras provide a toggle to enable or disable Amp-glow control. However, for most cameras, this setting is already enabled by default in the camera and no control is exposed. That is, amp-glow control is enabled all the time.
