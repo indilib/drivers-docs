@@ -1,0 +1,13 @@
+# Display Names (Human-Friendly - Required)
+driver_name: MLAstro RPA
+manufacturer_name: MLAstro
+
+# Categories (Required)
+categories:
+  - auxiliaries
+
+# Additional Metadata (Optional)
+executable: indi_mlastro_rpa
+platforms: Linux, BSD, MacOS
+author: Jasem Mutlaq
+version: 1.4
