@@ -8,5 +8,5 @@ website: www.celestron.com
 executable: indi_celestron_gps
 platforms: Linux, BSD, OSX
 author: Jasem Mutlaq, Juan Menendez, Chris Rowland
-version: 3.4
+version: 3.8
 
