@@ -7,7 +7,7 @@ thumbnail: ./atcs.webp
 
 This driver controls a telescope that runs the Astrometric Telescope Control System (ATCS). It talks to a PrimeTCS-Ui controller, or the older SkyWalker, over USB serial or Ethernet. KStars/Ekos and StellarMate can then point the telescope, and change its settings, without Maestro or a Windows computer. Select **Astrometric ATCS** in the telescope section of your Ekos equipment profile.
 
-This page describes driver version **1.16**.
+This page describes driver version **1.17**.
 
 In the INDI catalogue the manufacturer is **Astrometric**, the same name as DomePro2.
 
@@ -27,7 +27,7 @@ The driver covers the telescope only. The dome, focuser, rotator, and filter whe
 - Soft limits, GoTo horizon, and meridian avoidance, readable and writable.
 - Live status: alignment state, move mode, scope orientation, faults, limit lights, time to limit, velocities, GoTo progress, axis positions, autoguider inputs, supply voltage, and communication counters.
 - Controller sites 1 to 7, the controller's own GPS, and UT1-UTC.
-- The pointing model and refraction settings. **Current Coefficients** on the Pointing tab reads and writes the 31 pointing terms.
+- The pointing model and refraction settings. **Current Coefficients** on the Pointing tab reads and writes the 31 pointing terms. **Refraction Source** can copy temperature and pressure from an INDI weather station.
 - Controller setup: motors, encoders, backlash, gearing, hard limits, and polarities, behind an arming switch.
 - The controller's Ethernet address, subnet, gateway, and ATCP passcode.
 - Saving and loading settings files, either every telescope setting or the pointing parameters only.
@@ -166,8 +166,8 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 | Row | What it does |
 | --- | --- |
 | Polling | How often the driver reads the controller. The element is **Period (ms)**, from 200 to 5000. The default is 1000. |
-| Configuration | **Load**, **Save**, **Default**, and **Purge**. The saved configuration includes the settings file paths and the network settings. |
-| Snoop devices | Two rows, **GPS** and **DOME**. The GPS name is left blank on purpose, so an external GPS cannot change this mount's site or clock. Use the controller's own GPS, the **GPS** row on Site Management. The **DOME** name is the dome to watch, and **Dome Policy** still applies. |
+| Configuration | **Load**, **Save**, **Default**, and **Purge**. The saved configuration includes the settings file paths, the network settings, the **Weather** device name, and **Refraction Source**. |
+| Snoop devices | **GPS**, **DOME**, and **Weather** on `ACTIVE_DEVICES`. The GPS name is left blank on purpose, so an external GPS cannot change this mount's site or clock. Use the controller's own GPS, the **GPS** row on Site Management. The **DOME** name is the dome to watch, and **Dome Policy** still applies. **Weather** (`ACTIVE_WEATHER`) is the connected INDI weather driver's name, for example `WeatherFlow`. |
 | Dome Policy | **Dome ignored** or **Dome locks**. |
 | Time Policy | **Read controller** (default) leaves the controller clock alone. **Push to controller** sets it from the client. |
 | Location Policy | **Read controller** (default) keeps the controller's site. **Push to selected site** writes the client's latitude and longitude to the selected site. |
@@ -248,7 +248,7 @@ All rows on this tab are read-only.
 | Motor Steps | Motor steps per revolution, **Steps/rev X** and **Steps/rev Y**. This is the controller's live count. The number you edit is on ATCS Setup, under **Motors**. |
 | Axial Position | Each axis's angle in degrees and velocity in arcseconds per second: **Axial X (deg)**, **Axial Y (deg)**, **Vel X ("/s)**, **Vel Y ("/s)**. |
 | Pointing Model | Whether DynaCorr and refraction correction are on. |
-| Refraction Inputs | The pressure and temperature used for refraction. |
+| Refraction Inputs | The pressure and temperature used for refraction. **Auto (Weather)** updates this row when it writes the controller. |
 | Supply | The controller's supply voltage. |
 | Autoguider Inputs | The live state of the AG port's Up, Down, Left, and Right inputs, as four digits. The element is **UDLR**. |
 | Comms Counters | Commands sent, and counts of extraneous and overlapped characters, overflows, overruns, framing errors, and timeouts. |
@@ -263,7 +263,8 @@ All rows on this tab are read-only.
 | --- | --- |
 | Pointing File | The path of the pointing-only file. The element is **File**. |
 | Pointing Params | **Save pointing parameters** or **Load pointing parameters**. |
-| Refraction | **Refraction enabled**, **Pressure**, **Temperature**, and **DynaCorr enabled**. Use 1 for on and 0 for off. |
+| Refraction | **Refraction enabled**, **Pressure**, **Temperature**, and **DynaCorr enabled**. Use 1 for on and 0 for off. **Manual** on **Refraction Source** leaves these values as you type them. |
+| Refraction Source | **Manual** (default) or **Auto (Weather)**. The property is `ATCS_REFRACTION_SOURCE`. Saved with the driver configuration. |
 | Pointing Terms | The pointing-model terms, including **Index X (")**, **Index Y (")**, **Scale X**, **Scale Y**, **Y non-perp**, **Y dynamic non-perp**, **Optical non-perp**, **Fork flexure**, **Pole angle**, **Pole horizontal**, **Flop**, **Tube flexure sin**, **Tube flexure tan**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms. |
 | Current Coefficients | The same 31 DynaCorr pointing terms as **Pointing Terms**, with the same catalog ranges. Read and write. The property is `ATCS_PM_CURRENT`. |
 
@@ -274,6 +275,10 @@ Writes on this tab are refused while the mount is moving.
 A write is refused while the mount is moving or the driver is disconnected. The driver checks every element against its catalog range before it sends any setter (`PSix`, `PSiy`, and the rest of the catalog). It then reads the getters back. Success publishes `IPS_OK`. A failed check or write publishes `IPS_ALERT` and logs an error. A value outside its range sends nothing.
 
 **Pointing File** (`ATCS_POINTING_FILE`) and **Pointing Params** (`ATCS_POINTING_FILE_ACTION`) are the pointing-file path and its save and load buttons. Loading a pointing file refreshes **Current Coefficients**.
+
+**Refraction Source** (`ATCS_REFRACTION_SOURCE`) is **Manual** by default. **Manual** keeps the pressure and temperature you enter on **Refraction**. **Auto (Weather)** snoops `WEATHER_PARAMETERS` from the driver named in **Weather** (`ACTIVE_WEATHER`). `WEATHER_TEMPERATURE` in °C is sent as `PSrt` (`sDD.DdegC`). `WEATHER_PRESSURE` in hPa/mbar is sent as `PSrp` (`DDDD.DDmb`). If the weather driver publishes `WEATHER_BAROMETER` instead (Vantage, MBox), that element is used. Local station pressure in hPa/mbar is used directly, including a WeatherFlow Tempest.
+
+The first valid sample after you select **Auto (Weather)** is sent immediately. Later updates are sent at most once every 5 minutes, and only when temperature has changed by at least 0.5 °C or pressure by at least 1 hPa. A sample in Alert (`IPS_ALERT`), a value that is not a number, pressure outside 100 to 1500 hPa, or temperature outside −60 to 60 °C is ignored. An invalid or zero reading does not replace the controller's settings. An automatic update is also skipped while the mount is moving.
 
 ### ATCS Setup
 
