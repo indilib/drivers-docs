@@ -27,7 +27,7 @@ The driver covers the telescope only. The dome, focuser, rotator, and filter whe
 - Soft limits, GoTo horizon, and meridian avoidance, readable and writable.
 - Live status: alignment state, move mode, scope orientation, faults, limit lights, time to limit, velocities, GoTo progress, axis positions, autoguider inputs, supply voltage, and communication counters.
 - Controller sites 1 to 7, the controller's own GPS, and UT1-UTC.
-- The pointing model and refraction settings. **Current Coefficients** on the Pointing tab reads and writes the 31 pointing terms. **Refraction Source** can copy temperature and pressure from an INDI weather station.
+- The pointing model and refraction settings. **Current Coefficients** on the Pointing tab reads and writes the 31 pointing terms. **Refraction Source** can copy temperature and pressure from an INDI weather station. **Weather Pressure** says whether that pressure is local station pressure or sea-level pressure.
 - Controller setup: motors, encoders, backlash, gearing, hard limits, and polarities, behind an arming switch.
 - The controller's Ethernet address, subnet, gateway, and ATCP passcode.
 - Saving and loading settings files, either every telescope setting or the pointing parameters only.
@@ -88,7 +88,7 @@ The driver refuses a TCP connection when the passcode is empty or is the factory
 
 ### On connect and disconnect
 
-On connect the driver reads the firmware version and the controller's current state. It refuses a controller whose firmware reads `0.00.000`, which means the controller has not been programmed.
+On connect the driver reads the firmware version and the controller's current state. It refuses a controller whose firmware reads `0.00.000`, which means the controller has not been programmed. A connect on serial or on TCP also clears the weather tracking state used by **Auto (Weather)**, so the next valid weather reading is sent immediately.
 
 On disconnect the driver stops manual motion and puts back the coordinate format, epoch, command timeout, and packet checking it found at connect. Tracking and a GoTo in progress carry on unless **On Disconnect** on the Options tab is set to stop motion. If the link drops, the driver keeps trying until the controller answers, then stops any manual motion that was running.
 
@@ -166,7 +166,7 @@ Enter JNow coordinates in **Eq. Coordinates** and choose **Track**, **Slew**, or
 | Row | What it does |
 | --- | --- |
 | Polling | How often the driver reads the controller. The element is **Period (ms)**, from 200 to 5000. The default is 1000. |
-| Configuration | **Load**, **Save**, **Default**, and **Purge**. The saved configuration includes the settings file paths, the network settings, the **Weather** device name, and **Refraction Source**. |
+| Configuration | **Load**, **Save**, **Default**, and **Purge**. The saved configuration includes the settings file paths, the network settings, the **Weather** device name, **Refraction Source**, and **Weather Pressure**. |
 | Snoop devices | **GPS**, **DOME**, and **Weather** on `ACTIVE_DEVICES`. The GPS name is left blank on purpose, so an external GPS cannot change this mount's site or clock. Use the controller's own GPS, the **GPS** row on Site Management. The **DOME** name is the dome to watch, and **Dome Policy** still applies. **Weather** (`ACTIVE_WEATHER`) is the connected INDI weather driver's name, for example `WeatherFlow`. |
 | Dome Policy | **Dome ignored** or **Dome locks**. |
 | Time Policy | **Read controller** (default) leaves the controller clock alone. **Push to controller** sets it from the client. |
@@ -248,7 +248,7 @@ All rows on this tab are read-only.
 | Motor Steps | Motor steps per revolution, **Steps/rev X** and **Steps/rev Y**. This is the controller's live count. The number you edit is on ATCS Setup, under **Motors**. |
 | Axial Position | Each axis's angle in degrees and velocity in arcseconds per second: **Axial X (deg)**, **Axial Y (deg)**, **Vel X ("/s)**, **Vel Y ("/s)**. |
 | Pointing Model | Whether DynaCorr and refraction correction are on. |
-| Refraction Inputs | The pressure and temperature used for refraction. **Auto (Weather)** updates this row when it writes the controller. |
+| Refraction Inputs | The pressure and temperature used for refraction. **Auto (Weather)** updates this row when it writes the controller. With **Sea-Level (QNH)** selected, the pressure here is the converted station pressure. |
 | Supply | The controller's supply voltage. |
 | Autoguider Inputs | The live state of the AG port's Up, Down, Left, and Right inputs, as four digits. The element is **UDLR**. |
 | Comms Counters | Commands sent, and counts of extraneous and overlapped characters, overflows, overruns, framing errors, and timeouts. |
@@ -263,8 +263,9 @@ All rows on this tab are read-only.
 | --- | --- |
 | Pointing File | The path of the pointing-only file. The element is **File**. |
 | Pointing Params | **Save pointing parameters** or **Load pointing parameters**. |
-| Refraction | **Refraction enabled**, **Pressure**, **Temperature**, and **DynaCorr enabled**. Use 1 for on and 0 for off. **Manual** on **Refraction Source** leaves these values as you type them. |
+| Refraction | **Refraction enabled**, **Pressure**, **Temperature**, and **DynaCorr enabled**. Use 1 for on and 0 for off. **Manual** on **Refraction Source** leaves these values as you type them. Pressure is written as `PSrp` (`DDDD.DDmb`, for example `1013.25mb`) and temperature as `PSrt` (`sDD.DdegC`). |
 | Refraction Source | **Manual** (default) or **Auto (Weather)**. The property is `ATCS_REFRACTION_SOURCE`. Saved with the driver configuration. |
+| Weather Pressure | **Station (Local)** (default) or **Sea-Level (QNH)**. The property is `ATCS_WEATHER_PRESSURE_TYPE`. Saved with the driver configuration. |
 | Pointing Terms | The pointing-model terms, including **Index X (")**, **Index Y (")**, **Scale X**, **Scale Y**, **Y non-perp**, **Y dynamic non-perp**, **Optical non-perp**, **Fork flexure**, **Pole angle**, **Pole horizontal**, **Flop**, **Tube flexure sin**, **Tube flexure tan**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms. |
 | Current Coefficients | The same 31 DynaCorr pointing terms as **Pointing Terms**, with the same catalog ranges. Read and write. The property is `ATCS_PM_CURRENT`. |
 
@@ -276,9 +277,25 @@ A write is refused while the mount is moving or the driver is disconnected. The 
 
 **Pointing File** (`ATCS_POINTING_FILE`) and **Pointing Params** (`ATCS_POINTING_FILE_ACTION`) are the pointing-file path and its save and load buttons. Loading a pointing file refreshes **Current Coefficients**.
 
-**Refraction Source** (`ATCS_REFRACTION_SOURCE`) is **Manual** by default. **Manual** keeps the pressure and temperature you enter on **Refraction**. **Auto (Weather)** snoops `WEATHER_PARAMETERS` from the driver named in **Weather** (`ACTIVE_WEATHER`). `WEATHER_TEMPERATURE` in °C is sent as `PSrt` (`sDD.DdegC`). `WEATHER_PRESSURE` in hPa/mbar is sent as `PSrp` (`DDDD.DDmb`). If the weather driver publishes `WEATHER_BAROMETER` instead (Vantage, MBox), that element is used. Local station pressure in hPa/mbar is used directly, including a WeatherFlow Tempest.
+**Refraction Source** (`ATCS_REFRACTION_SOURCE`) is **Manual** by default. **Manual** keeps the pressure and temperature you enter on **Refraction**. **Auto (Weather)** snoops `WEATHER_PARAMETERS` from the driver named in **Weather** (`ACTIVE_WEATHER`). `WEATHER_TEMPERATURE` in °C is written with `PSrt`. `WEATHER_PRESSURE` in hPa/mbar is written with `PSrp`. If the weather driver publishes `WEATHER_BAROMETER` instead (Vantage, MBox), that element is used.
 
-The first valid sample after you select **Auto (Weather)** is sent immediately. Later updates are sent at most once every 5 minutes, and only when temperature has changed by at least 0.5 °C or pressure by at least 1 hPa. A sample in Alert (`IPS_ALERT`), a value that is not a number, pressure outside 100 to 1500 hPa, or temperature outside −60 to 60 °C is ignored. An invalid or zero reading does not replace the controller's settings. An automatic update is also skipped while the mount is moving.
+**Weather Pressure** (`ATCS_WEATHER_PRESSURE_TYPE`) is on the Pointing tab and is saved with the driver configuration. **Station (Local)** is the default. It sends the snooped pressure directly as local station pressure. A WeatherFlow Tempest reports local station pressure, so leave **Station (Local)** selected. **Sea-Level (QNH)** converts sea-level or relative pressure to local station pressure before `PSrp`, using the mount's site elevation. That elevation is **Elevation (m)** on **Scope Location** (`GEOGRAPHIC_COORD`), in meters. The conversion is the troposphere barometric formula:
+
+```text
+P_station = P_sealevel * (1 - 0.0065 * h / T_K)^5.25588
+```
+
+`h` is the site elevation in meters. `T_K` is the snooped temperature in kelvin when that sample is usable, and 288.15 K (the ISA sea-level temperature) when it is not. The 100 to 1500 hPa check applies to this station pressure, after the conversion.
+
+Weather drivers that report sea-level or relative pressure should use **Sea-Level (QNH)**, with an accurate site elevation. That includes Davis Vantage, AAG Solo, OpenWeatherMap, and indi-duino. Using sea-level pressure at elevation overstates atmospheric refraction, about 25% at 2000 m. When **Sea-Level (QNH)** is selected and the site elevation is 0 m, the formula leaves the value unchanged, and the driver warns that the sea-level pressure is being used as station pressure. Switching between **Station (Local)** and **Sea-Level (QNH)** clears the weather tracking state. In **Auto (Weather)**, a weather sample already received is sent again using the newly selected type.
+
+Manual **Refraction** writes and automatic weather writes use the same controller formats. Pressure (`PSrp`) is `DDDD.DDmb`, for example `1013.25mb`. Temperature (`PSrt`) is `sDD.DdegC`.
+
+The first valid sample after you select **Auto (Weather)** is sent immediately. Later updates are sent at most once every 5 minutes, and only when temperature has changed by at least 0.5 °C or pressure by at least 1 hPa. A sample in Alert (`IPS_ALERT`), a value that is not a number, a station pressure outside 100 to 1500 hPa, or a temperature outside −60 to 60 °C is ignored. An invalid reading does not replace the controller's settings. An automatic update is also skipped while the mount is moving.
+
+The driver ingests weather samples only from `setNumberVector` updates. An initial `defNumberVector`, including `WeatherInterface`'s all-zero startup state, is ignored. Those startup zeros never overwrite the controller's temperature or pressure, and they never start the 5-minute rate limit.
+
+Connecting again, on serial or on TCP, clears the weather tracking and deadband state. The next valid reading is sent immediately.
 
 ### ATCS Setup
 
