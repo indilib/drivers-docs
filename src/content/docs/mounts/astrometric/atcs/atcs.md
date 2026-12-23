@@ -285,18 +285,18 @@ After the setters, the driver reads the getters back. Success publishes `IPS_OK`
 **Weather Pressure** (`ATCS_WEATHER_PRESSURE_TYPE`) is on the Pointing tab and is saved with the driver configuration. **Station (Local)** is the default. It sends the snooped pressure directly as local station pressure. A WeatherFlow Tempest reports local station pressure, so leave **Station (Local)** selected. **Sea-Level (QNH)** converts sea-level or relative pressure to local station pressure before `PSrp`, using the mount's site elevation. That elevation is **Elevation (m)** on **Scope Location** (`GEOGRAPHIC_COORD`), in meters. The conversion is the troposphere barometric formula:
 
 ```text
-P_station = P_sealevel * (1 - 0.0065 * h / T_K)^5.25588
+P_station = P_sealevel * (1 - 0.0065 * h / T_0)^5.25588
 ```
 
-`h` is the site elevation in meters. `T_K` is the snooped temperature in kelvin when that sample is usable, and 288.15 K (the ISA sea-level temperature) when it is not. The 100 to 1500 hPa check applies to this station pressure, after the conversion.
+`h` is the site elevation in meters. `T_0` is the sea-level temperature in kelvin. When a snooped site temperature `T_site` (in K) is available, `T_0 = T_site + 0.0065 * h`. When no temperature is available, the ISA standard sea-level temperature, 288.15 K, is used directly. The 100 to 1500 hPa check applies to this station pressure, after the conversion.
 
 Weather drivers that report sea-level or relative pressure should use **Sea-Level (QNH)**, with an accurate site elevation. That includes Davis Vantage, AAG Solo, OpenWeatherMap, and indi-duino. Using sea-level pressure at elevation overstates atmospheric refraction, about 25% at 2000 m. When **Sea-Level (QNH)** is selected and the site elevation is 0 m, the formula leaves the value unchanged, and the driver warns that the sea-level pressure is being used as station pressure. Switching between **Station (Local)** and **Sea-Level (QNH)** clears the weather tracking state. In **Auto (Weather)**, a weather sample already received is sent again using the newly selected type.
 
 Manual **Refraction** writes and automatic weather writes use the same controller formats. Pressure (`PSrp`) is `DDDD.DDmb`, for example `1013.25mb`. Temperature (`PSrt`) is `sDD.DdegC`.
 
-The first valid sample after you select **Auto (Weather)** is sent immediately. Later updates are sent at most once every 5 minutes, and only when temperature has changed by at least 0.5 °C or pressure by at least 1 hPa. A sample in Alert (`IPS_ALERT`), a value that is not a number, a station pressure outside 100 to 1500 hPa, or a temperature outside −60 to 60 °C is ignored. An invalid reading does not replace the controller's settings. An automatic update is also skipped while the mount is moving.
+The first valid sample after you select **Auto (Weather)** is sent immediately. Later updates are sent at most once every 5 minutes, and only when temperature has changed by at least 0.5 °C or pressure by at least 1 hPa. A sample in Alert (`IPS_ALERT`) or Busy (`IPS_BUSY`), a value that is not a number, a station pressure outside 100 to 1500 hPa, or a temperature outside −60 to 60 °C is ignored. An invalid reading does not replace the controller's settings. An automatic update is also skipped while the mount is moving.
 
-The driver ingests weather samples only from `setNumberVector` updates. An initial `defNumberVector`, including `WeatherInterface`'s all-zero startup state, is ignored. Those startup zeros never overwrite the controller's temperature or pressure, and they never start the 5-minute rate limit.
+The driver ingests weather samples only from `setNumberVector` updates in state `Ok`. An initial `defNumberVector`, including `WeatherInterface`'s all-zero startup state, is ignored, and a `Busy` update is ignored as well. Those zeros never overwrite the controller's temperature or pressure, and they never start the 5-minute rate limit. If the weather station disconnects and deletes `WEATHER_PARAMETERS`, the cached sample is cleared.
 
 Connecting again, on serial or on TCP, clears the weather tracking and deadband state. The next valid reading is sent immediately.
 
