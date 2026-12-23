@@ -27,7 +27,7 @@ The driver covers the telescope only. The dome, focuser, rotator, and filter whe
 - Soft limits, GoTo horizon, and meridian avoidance, readable and writable.
 - Live status: alignment state, move mode, scope orientation, faults, limit lights, time to limit, velocities, GoTo progress, axis positions, autoguider inputs, supply voltage, and communication counters.
 - Controller sites 1 to 7, the controller's own GPS, and UT1-UTC.
-- The pointing model and refraction settings. **Current Coefficients** on the Pointing tab reads and writes the 31 pointing terms. **Refraction Source** can copy temperature and pressure from an INDI weather station. **Weather Pressure** says whether that pressure is local station pressure or sea-level pressure.
+- The pointing model and refraction settings. **Pointing Terms** (`ATCS_POINTING_TERMS`) on the Pointing tab reads and writes the 31 pointing terms. **Refraction Source** can copy temperature and pressure from an INDI weather station. **Weather Pressure** says whether that pressure is local station pressure or sea-level pressure.
 - Controller setup: motors, encoders, backlash, gearing, hard limits, and polarities, behind an arming switch.
 - The controller's Ethernet address, subnet, gateway, and ATCP passcode.
 - Saving and loading settings files, either every telescope setting or the pointing parameters only.
@@ -266,16 +266,19 @@ All rows on this tab are read-only.
 | Refraction | **Refraction enabled**, **Pressure**, **Temperature**, and **DynaCorr enabled**. Use 1 for on and 0 for off. **Manual** on **Refraction Source** leaves these values as you type them. Pressure is written as `PSrp` (`DDDD.DDmb`, for example `1013.25mb`) and temperature as `PSrt` (`sDD.DdegC`). |
 | Refraction Source | **Manual** (default) or **Auto (Weather)**. The property is `ATCS_REFRACTION_SOURCE`. Saved with the driver configuration. |
 | Weather Pressure | **Station (Local)** (default) or **Sea-Level (QNH)**. The property is `ATCS_WEATHER_PRESSURE_TYPE`. Saved with the driver configuration. |
-| Pointing Terms | The pointing-model terms, including **Index X (")**, **Index Y (")**, **Scale X**, **Scale Y**, **Y non-perp**, **Y dynamic non-perp**, **Optical non-perp**, **Fork flexure**, **Pole angle**, **Pole horizontal**, **Flop**, **Tube flexure sin**, **Tube flexure tan**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms. |
-| Current Coefficients | The same 31 DynaCorr pointing terms as **Pointing Terms**, with the same catalog ranges. Read and write. The property is `ATCS_PM_CURRENT`. |
+| Pointing Terms | The 31 DynaCorr pointing-model terms. Read and write. The property is `ATCS_POINTING_TERMS`. |
 
 Writes on this tab are refused while the mount is moving.
 
-**Current Coefficients** (`ATCS_PM_CURRENT`) is a read/write (`IP_RW`) number property. A remote INDI client reads and writes the pointing coefficients directly over the INDI protocol. The 31 elements, and their catalog ranges, are the same as **Pointing Terms** (`ATCS_POINTING_TERMS`): **IX**, **IY**, **SX**, **SY**, **YX**, **YXD**, **OY**, **FF**, **SA**, **SH**, **FL**, **FS**, **FT**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms (**X1F**, **X1M**, **X1P**, and the same three for X2, Y1, Y2, U1, and V1). Index, scale, non-perpendicularity, flexure, pole, and flop terms run from −10000 to 10000. Frequency terms run from 1 to 20, magnitude terms from 0 to 900, and phase terms from −180 to 180.
+**Pointing Terms** (`ATCS_POINTING_TERMS`) is a read/write (`IP_RW`) number property. A remote INDI client reads and writes the pointing coefficients directly over the INDI protocol. The 31 elements are **IX**, **IY**, **SX**, **SY**, **YX**, **YXD**, **OY**, **FF**, **SA**, **SH**, **FL**, **FS**, **FT**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms (**X1F**, **X1M**, **X1P**, and the same three for X2, Y1, Y2, U1, and V1). On the Pointing tab those elements are **Index X (")**, **Index Y (")**, **Scale X**, **Scale Y**, **Y non-perp**, **Y dynamic non-perp**, **Optical non-perp**, **Fork flexure**, **Pole angle**, **Pole horizontal**, **Flop**, **Tube flexure sin**, **Tube flexure tan**, and the periodic X, Y, U, and V frequency, magnitude, and phase terms. Index, scale, non-perpendicularity, flexure, pole, and flop terms run from −10000 to 10000. Frequency terms run from 1 to 20, magnitude terms from 0 to 900, and phase terms from −180 to 180.
 
-A write is refused while the mount is moving or the driver is disconnected. The driver checks every element against its catalog range before it sends any setter (`PSix`, `PSiy`, and the rest of the catalog). It then reads the getters back. Success publishes `IPS_OK`. A failed check or write publishes `IPS_ALERT` and logs an error. A value outside its range sends nothing.
+A write is refused while the mount is moving or the driver is disconnected. The property is set to `IPS_ALERT` and no setter is sent. Before any setter is sent, every element is checked against its catalog range. A value outside its range is refused the same way: the property is set to `IPS_ALERT` and nothing is sent.
 
-**Pointing File** (`ATCS_POINTING_FILE`) and **Pointing Params** (`ATCS_POINTING_FILE_ACTION`) are the pointing-file path and its save and load buttons. Loading a pointing file refreshes **Current Coefficients**.
+Values that pass are sent with the catalog setters (`PSix`, `PSiy`, and the rest). Each term is formatted in fixed point before it is sent. Index, scale, non-perpendicularity, flexure, pole, flop, magnitude, and phase terms use one decimal place. Frequency terms use two. Those are the steps the controller stores: 0.1 for those terms, and 0.01 for a frequency. If a setter is refused partway through the write, the driver puts every term already sent back to its previous value, and the property is set to `IPS_ALERT`.
+
+After the setters, the driver reads the getters back. Success publishes `IPS_OK`. A failed setter or a failed read-back publishes `IPS_ALERT` and logs an error.
+
+**Pointing File** (`ATCS_POINTING_FILE`) and **Pointing Params** (`ATCS_POINTING_FILE_ACTION`) are the pointing-file path and its save and load buttons. Loading a pointing file updates **Pointing Terms**.
 
 **Refraction Source** (`ATCS_REFRACTION_SOURCE`) is **Manual** by default. **Manual** keeps the pressure and temperature you enter on **Refraction**. **Auto (Weather)** snoops `WEATHER_PARAMETERS` from the driver named in **Weather** (`ACTIVE_WEATHER`). `WEATHER_TEMPERATURE` in °C is written with `PSrt`. `WEATHER_PRESSURE` in hPa/mbar is written with `PSrp`. If the weather driver publishes `WEATHER_BAROMETER` instead (Vantage, MBox), that element is used.
 
@@ -464,7 +467,7 @@ Loading follows these rules:
 - A file with a line the driver does not recognise is refused, and nothing is sent. On the Pointing tab, so is a file with any line that is not a pointing parameter.
 - Only values that differ from the controller's are sent. If the controller still refuses a value after a second try, every value already sent is put back.
 - A load is refused while the mount is moving. Loading every setting also needs **Setup Arm**.
-- Loading the pointing parameters refreshes **Current Coefficients** (`ATCS_PM_CURRENT`).
+- Loading the pointing parameters updates **Pointing Terms** (`ATCS_POINTING_TERMS`).
 - After loading every setting, disconnect and connect again so all tabs show the new values.
 
 Saving will not overwrite a file that is not a settings file.
