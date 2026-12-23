@@ -9,5 +9,5 @@ website: https://www.astrometric.com
 executable: indi_atcs_telescope
 platforms: Linux, OSX
 author: Ajai Sehgal
-version: 1.17
+version: 1.18
 connection: USB serial, Ethernet (ATCP)
