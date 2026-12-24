@@ -7,7 +7,7 @@ thumbnail: ./atcs.webp
 
 This driver controls a telescope that runs the Astrometric Telescope Control System (ATCS). It talks to a PrimeTCS-Ui controller, or the older SkyWalker, over USB serial or Ethernet. KStars/Ekos and StellarMate can then point the telescope, and change its settings, without Maestro or a Windows computer. Select **Astrometric ATCS** in the telescope section of your Ekos equipment profile.
 
-This page describes driver version **1.17**.
+This page describes driver version **1.18**.
 
 In the INDI catalogue the manufacturer is **Astrometric**, the same name as DomePro2.
 
@@ -28,7 +28,7 @@ The driver covers the telescope only. The dome, focuser, rotator, and filter whe
 - Live status: alignment state, move mode, scope orientation, faults, limit lights, time to limit, velocities, GoTo progress, axis positions, autoguider inputs, supply voltage, and communication counters.
 - Controller sites 1 to 7, the controller's own GPS, and UT1-UTC.
 - The pointing model and refraction settings. **Pointing Terms** (`ATCS_POINTING_TERMS`) on the Pointing tab reads and writes the 31 pointing terms. **Refraction Source** can copy temperature and pressure from an INDI weather station. **Weather Pressure** says whether that pressure is local station pressure or sea-level pressure.
-- Controller setup: motors, encoders, backlash, gearing, hard limits, and polarities, behind an arming switch.
+- Controller setup: motors, encoders, backlash, gearing, hard limits, and polarities, behind an arming switch. **Q Key** (`ATCS_Q_KEY`) assigns the hand-controller Q key and does not use that arm.
 - The controller's Ethernet address, subnet, gateway, and ATCP passcode.
 - Saving and loading settings files, either every telescope setting or the pointing parameters only.
 
@@ -280,7 +280,7 @@ After the setters, the driver reads the getters back. Success publishes `IPS_OK`
 
 **Pointing File** (`ATCS_POINTING_FILE`) and **Pointing Params** (`ATCS_POINTING_FILE_ACTION`) are the pointing-file path and its save and load buttons. Loading a pointing file updates **Pointing Terms**.
 
-**Refraction Source** (`ATCS_REFRACTION_SOURCE`) is **Manual** by default. **Manual** keeps the pressure and temperature you enter on **Refraction**. **Auto (Weather)** snoops `WEATHER_PARAMETERS` from the driver named in **Weather** (`ACTIVE_WEATHER`). `WEATHER_TEMPERATURE` in °C is written with `PSrt`. `WEATHER_PRESSURE` in hPa/mbar is written with `PSrp`. If the weather driver publishes `WEATHER_BAROMETER` instead (Vantage, MBox), that element is used.
+**Refraction Source** (`ATCS_REFRACTION_SOURCE`) is **Manual** by default. **Manual** keeps the pressure and temperature you enter on **Refraction**. **Auto (Weather)** snoops `WEATHER_PARAMETERS` from the driver named in **Weather** (`ACTIVE_WEATHER`). `WEATHER_TEMPERATURE` in °C is written with `PSrt`. `WEATHER_PRESSURE` in hPa/mbar is written with `PSrp`. If the weather driver publishes `WEATHER_BAROMETER` instead (Vantage, MBox), that element is used. Pressing **Set** on **Refraction** (`ATCS_REFRACTION_SET`) to apply manual temperature and pressure values while **Auto (Weather)** is selected switches **Refraction Source** to **Manual** (a rejected write or a write while the mount is moving leaves **Auto (Weather)** selected).
 
 **Weather Pressure** (`ATCS_WEATHER_PRESSURE_TYPE`) is on the Pointing tab and is saved with the driver configuration. **Station (Local)** is the default. It sends the snooped pressure directly as local station pressure. A WeatherFlow Tempest reports local station pressure, so leave **Station (Local)** selected. **Sea-Level (QNH)** converts sea-level or relative pressure to local station pressure before `PSrp`, using the mount's site elevation. That elevation is **Elevation (m)** on **Scope Location** (`GEOGRAPHIC_COORD`), in meters. The conversion is the troposphere barometric formula:
 
@@ -311,26 +311,28 @@ These are commissioning settings. The rows appear in this order:
 1. **Setup Arm**
 2. **Settings File**
 3. **All Settings** (Load and Save)
-4. **Motors**
-5. **Drift Trim**
-6. **Drift Result**
-7. **Encoders**
-8. **Backlash**
-9. **Gearing**
-10. **Hard Limits**
-11. **Motor polarity X**
-12. **Motor polarity Y**
-13. **Y polarity valid in**
-14. **Encoder polarity X**
-15. **Encoder polarity Y**
+4. **Q Key** (`ATCS_Q_KEY`)
+5. **Motors**
+6. **Drift Trim**
+7. **Drift Result**
+8. **Encoders**
+9. **Backlash**
+10. **Gearing**
+11. **Hard Limits**
+12. **Motor polarity X**
+13. **Motor polarity Y**
+14. **Y polarity valid in**
+15. **Encoder polarity X**
+16. **Encoder polarity Y**
 
 > [!CAUTION]
-> Wrong values here can drive the telescope into its mechanical stops. Every write on this tab needs **Setup Arm** set to **Arm setup writes**, and is refused while the mount is moving. Setup Arm stays armed until you switch it off or the driver disconnects. The choices are **Not armed** and **Arm setup writes**.
+> Wrong values here can drive the telescope into its mechanical stops. Every write on this tab needs **Setup Arm** set to **Arm setup writes**, and is refused while the mount is moving, except **Q Key** (`ATCS_Q_KEY`). Assigning the hand-controller key does not move the mount, so **Q Key** does not need Setup Arm and is accepted while the mount is slewing. Setup Arm stays armed until you switch it off or the driver disconnects. The choices are **Not armed** and **Arm setup writes**.
 
 | Row | What it does |
 | --- | --- |
-| Setup Arm | Allows writes on this tab, and a full settings load. |
+| Setup Arm | Allows writes on this tab, other than **Q Key**, and a full settings load. |
 | Settings File, All Settings | The path, then **Save all settings** and **Load all settings**. See [Settings files](#settings-files). |
+| Q Key (`ATCS_Q_KEY`) | The function the PrimeTCS hand-controller Q key runs. It reads and writes slot 1 (`KGq1` / `KSq1`). The choices are the 24 Maestro Q-key functions: CalFromEnc, CalFromLastGoTo, DriftToggle, FocusPulseToggle, GoToAnchor, GoToLast, GoToPark, Hunt, InvertToggle, Mark, MarkReturn, MirrorToggle, Momentary1, Momentary2, Momentary3, Nothing, OneShot, Return, TimeStamp, TrackLockOn, Toggle1, Toggle2, Toggle3, and Wobble. The controller stores the assignment. Saving the INDI configuration leaves it unchanged, and loading that configuration does not write it back. Only slot 1 is exposed. The driver does not send `KGq2`–`KGq7`, `KSq2`–`KSq7`, or `KEqk`. Hardware-dependent Q-key functions, such as `FocusPulseToggle` when no Astrometric focuser is configured on the mount, may be rejected by the controller. The driver then leaves the current Q-key assignment unchanged and reports an alert. |
 | Motors | **Steps/rev X**, **Steps/rev Y**, **VelMax X ("/s)**, **VelMax Y ("/s)**, **AccelMax X ("/s^2)**, and **AccelMax Y ("/s^2)**. The left-hand steps/rev number is always the controller's real count. See [Drift trim](#drift-trim) before you change steps/rev. |
 | Drift Trim | The measured drift, in arcsec/min. See [Drift trim](#drift-trim). |
 | Drift Result | The steps/rev count that **Set** on **Motors** will write. See [Drift trim](#drift-trim). |
@@ -480,7 +482,7 @@ Saving will not overwrite a file that is not a settings file.
 - **Coordinates in Alert:** the controller is not aligned. Align or Sync on a known star.
 - **Manual motion is slow:** the controller is not aligned, so the driver allows slew rates 1 and 2 only.
 - **Drift Result stays red:** the staged count was not written. Arm setup writes, park or stop the mount, and press **Set** on **Motors** again.
-- **A setting is refused:** stop the mount first. For the ATCS Setup tab, select **Arm setup writes** on **Setup Arm**.
+- **A setting is refused:** stop the mount first. For the ATCS Setup tab, select **Arm setup writes** on **Setup Arm**. **Q Key** (`ATCS_Q_KEY`) does not need the arm and is accepted while the mount is slewing.
 - **"Internal error" from the controller:** the driver stops sending commands. Power-cycle the controller and reconnect.
 
 ## Tested configuration
