@@ -31,7 +31,7 @@ Current features of the Celestron NexStar driver:
 -   Parking
 -   Tracking modes: Alt/Az, Eq North, Eq South
 -   Custom tracking: continuous signed rates on both motors, for clients such as satellite trackers (driver 3.8+, see below)
--   Az/Alt read from the mount in the **Horizontal Coords** property (driver 3.8+)
+-   Az/Alt read from the mount in the **Horizontal Coords** property (Alt-Az mounts, driver 3.8+)
 -   Time/location setting
 -   Pulse guiding
 -   Joystick support
@@ -84,7 +84,7 @@ The  **Abort Motion**  button can be used to stop the mount at any time.
 
 Tracking can be engaged and disengaged by pressing the On/Off buttons in the **Tracking**  property. The **Track Mode** property selects Sidereal, Solar, Lunar or Custom; on Alt-Az mounts only Sidereal and Custom can be selected. See [Custom tracking](#custom-tracking).
 
-**Horizontal Coords** shows the azimuth and altitude read from the mount every polling period (hand controller firmware 1.2 and later).
+**Horizontal Coords** shows the azimuth and altitude read from the mount every polling period (hand controller firmware 1.2 and later). It is meant for Alt-Az mounts only and is not shown on equatorial mounts. Exception: a fork mount on a wedge still shows it if the mount's tracking is off when connecting, for example after parking. The values are then axis positions, not azimuth and altitude.
 
 Mount parking and unparking is controlled by the  **Parking**  property.
 
@@ -119,7 +119,7 @@ While custom tracking is on, the mount's own tracking is off. Selecting Sidereal
 
 Rates can be changed while tracking. As for every INDI mount, the driver refuses to reverse the sign of a rate while tracking: switch tracking off, set the new rates and switch it on again.
 
-Abort, GoTo and Park stop the custom rates. After a GoTo, tracking resumes at the custom rates that are set. Selecting Custom during a GoTo takes effect when the slew completes.
+Abort, GoTo, Park and disconnecting stop the custom rates. After a GoTo, tracking resumes at the custom rates that are set. After moving the mount with the motion buttons, the axis resumes its custom rate. Selecting Custom during a GoTo takes effect when the slew completes.
 
 For custom tracking on an Alt-Az mount, align the mount in the hand controller first, so that **Horizontal Coords** reports the true azimuth and altitude.
 
