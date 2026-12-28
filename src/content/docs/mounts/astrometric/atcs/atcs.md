@@ -7,7 +7,7 @@ thumbnail: ./atcs.webp
 
 This driver controls a telescope that runs the Astrometric Telescope Control System (ATCS). It talks to a PrimeTCS-Ui controller, or the older SkyWalker, over USB serial or Ethernet. KStars/Ekos and StellarMate can then point the telescope, and change its settings, without Maestro or a Windows computer. Select **Astrometric ATCS** in the telescope section of your Ekos equipment profile.
 
-This page describes driver version **1.18**.
+This page describes driver version **1.19**.
 
 In the INDI catalogue the manufacturer is **Astrometric**, the same name as DomePro2.
 
